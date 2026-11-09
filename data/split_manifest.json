@@ -1,0 +1,46 @@
+{
+  "dataset": "MovieLens 1M",
+  "source_sha256": "506d64ca44484487c11dc2d9a28de5c54948213e6b96285e298afe28d6ea4e0f",
+  "rule": "per-user chronological (sort by timestamp, movie_id)",
+  "fractions": {
+    "train": 0.8,
+    "val": 0.1,
+    "test": 0.1
+  },
+  "positive_threshold": 4.0,
+  "files": {
+    "train": {
+      "path": "data/processed/train.csv",
+      "rows": 797758,
+      "users": 6040,
+      "sha256": "817de2b4933b5032c0c091218a1c116a6eb558e5cf65fe84a6000cd61fba75fc"
+    },
+    "val": {
+      "path": "data/processed/val.csv",
+      "rows": 99692,
+      "users": 6040,
+      "sha256": "89efde0793ef74cc8e0278d2cbd93e71d064fa07bed08f55d269bdafa1fe4b5d"
+    },
+    "test": {
+      "path": "data/holdout/test.csv",
+      "rows": 102759,
+      "users": 6040,
+      "sha256": "48770c5605742bd1a93985f48bdebf5610137d8d15004c78bcbb20f23feb74ba"
+    }
+  },
+  "test_movies_not_in_train_pct": 0.036,
+  "date_ranges": {
+    "train": [
+      "2000-04-25 23:05:32",
+      "2003-02-24 17:03:18"
+    ],
+    "val": [
+      "2000-04-25 23:42:28",
+      "2003-02-25 15:48:25"
+    ],
+    "test": [
+      "2000-04-25 23:43:53",
+      "2003-02-28 17:49:50"
+    ]
+  }
+}
