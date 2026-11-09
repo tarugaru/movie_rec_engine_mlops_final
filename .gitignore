@@ -1,6 +1,3 @@
-ml-1m/
-data/processed/
-data/holdout/
 __pycache__/
 .DS_Store
 .ipynb_checkpoints/
