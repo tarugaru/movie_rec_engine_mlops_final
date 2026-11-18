@@ -3,3 +3,5 @@ pandas
 matplotlib
 jupyter
 pytest
+torch
+lightgbm
