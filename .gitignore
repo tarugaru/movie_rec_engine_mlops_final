@@ -21,3 +21,6 @@ mlartifacts/
 .DS_Store
 .idea/
 .vscode/
+
+# logs
+logs/
