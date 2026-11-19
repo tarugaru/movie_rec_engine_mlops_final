@@ -5,3 +5,7 @@ jupyter
 pytest
 torch
 lightgbm
+fastapi
+uvicorn
+httpx
+pydantic
