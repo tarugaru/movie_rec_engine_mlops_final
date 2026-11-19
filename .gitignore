@@ -4,3 +4,20 @@ __pycache__/
 .pytest_cache/
 artifacts/*.pt
 artifacts/*.txt
+
+# Data (never commit)
+data/
+
+# Secrets
+.env
+
+# MLflow / local databases
+mlruns/
+mlartifacts/
+*.db
+*.sqlite
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
