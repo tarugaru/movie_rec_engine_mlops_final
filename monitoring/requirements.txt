@@ -1,0 +1,4 @@
+# Monitoring dependencies (Ellie). Evidently MUST stay pinned to one exact version:
+# monitoring/evidently_wrapper.py checks it at runtime. Added this line to the root requirements.txt
+# and docker/airflow/requirements.txt (the monitoring DAG runs inside the Airflow image).
+evidently==0.7.23
