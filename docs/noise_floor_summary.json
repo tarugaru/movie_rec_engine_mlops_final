@@ -1,0 +1,29 @@
+{
+  "month_to_month": {
+    "max_psi": 0.3155,
+    "p95_psi": 0.1049,
+    "worst_feature": "occupation",
+    "worst_detail": "2000-09->2000-10",
+    "n_values": 216
+  },
+  "split_half": {
+    "max_psi": 0.0013,
+    "p95_psi": 0.0005,
+    "worst_feature": "occupation",
+    "worst_detail": "repeat_2",
+    "n_values": 540
+  },
+  "split_pairs": {
+    "max_psi": 0.1153,
+    "p95_psi": 0.0523,
+    "worst_feature": "item_rating_count",
+    "worst_detail": "train->test",
+    "n_values": 54
+  },
+  "threshold_hint": {
+    "largest_natural_psi_split_half_and_pairs": 0.1153,
+    "watch": 0.1,
+    "alert": 0.2,
+    "note": "Alert must sit above the largest natural PSI; tune in Week 3 against injected scenarios. month_to_month is informational only."
+  }
+}
