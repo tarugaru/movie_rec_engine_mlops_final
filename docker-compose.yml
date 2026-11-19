@@ -6,6 +6,7 @@ x-airflow-common: &airflow-common
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/airflow
     AIRFLOW__CORE__LOAD_EXAMPLES: "False"
     PYTHONPATH: /opt/airflow/src
+    MLFLOW_TRACKING_URI: http://mlflow:5000
   volumes:
     - ./dags:/opt/airflow/dags
     - ./src:/opt/airflow/src
@@ -52,6 +53,23 @@ services:
     depends_on:
       airflow-init:
         condition: service_completed_successfully
+  mlflow:
+    build: ./docker/mlflow
+    env_file: .env
+    command: >
+      mlflow server
+      --backend-store-uri postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/mlflow
+      --artifacts-destination /mlflow-artifacts
+      --host 0.0.0.0
+      --port 5000
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-artifacts:/mlflow-artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres-data:
+  mlflow-artifacts:
