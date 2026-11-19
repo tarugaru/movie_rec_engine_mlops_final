@@ -1,0 +1,1 @@
+mlflow-skinny==2.17.2

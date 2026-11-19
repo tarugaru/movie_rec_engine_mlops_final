@@ -1,5 +1,6 @@
 x-airflow-common: &airflow-common
-  image: apache/airflow:2.10.5-python3.11
+  build: ./docker/airflow
+  image: movie-rec-airflow:latest
   env_file: .env
   environment:
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
