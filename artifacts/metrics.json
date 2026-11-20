@@ -22,12 +22,12 @@
       "mae": 0.719571072287864
     },
     "MF (PyTorch)": {
-      "rmse": 0.8611299935754111,
-      "mae": 0.6741697585686048
+      "rmse": 0.859796913156277,
+      "mae": 0.6731506634204808
     },
     "LightGBM": {
-      "rmse": 0.8899029715747503,
-      "mae": 0.6971510366746068
+      "rmse": 0.8886054226507852,
+      "mae": 0.69594242931129
     }
   },
   "ranking": {
@@ -46,42 +46,44 @@
       "users_evaluated": 5789
     },
     "MF (PyTorch)": {
-      "ndcg@10": 0.031860468509227725,
-      "recall@10": 0.0278590112649788,
-      "precision@10": 0.02497840732423562,
-      "hit_rate@10": 0.16876835377439972,
+      "ndcg@10": 0.02515247561001067,
+      "recall@10": 0.021321555213189857,
+      "precision@10": 0.020867161858697532,
+      "hit_rate@10": 0.13905683192261184,
       "users_evaluated": 5789
     },
     "LightGBM (re-rank top-300 popular)": {
-      "ndcg@10": 0.04512218941751115,
-      "recall@10": 0.041335260093863735,
-      "precision@10": 0.03442736223872862,
-      "hit_rate@10": 0.21523579201934703,
+      "ndcg@10": 0.04521515038623279,
+      "recall@10": 0.040915389321244895,
+      "precision@10": 0.03449645880117464,
+      "hit_rate@10": 0.21765417170495768,
       "users_evaluated": 5789
     }
   },
   "hyperparameters": {
     "mf": {
       "dim": 48,
-      "lr": 0.003,
-      "lam": 0.05,
-      "lam_b": 0.01,
-      "best_val_rmse": 0.8611299935754111,
-      "epochs_run": 9
+      "lr": 0.0027354699847779,
+      "lam": 0.06555669217258554,
+      "lam_b": 0.0013196262418422198,
+      "batch": 2048,
+      "best_val_rmse": 0.859796913156277,
+      "epochs_run": 14
     },
     "lgbm": {
       "objective": "regression",
       "metric": "rmse",
       "learning_rate": 0.05,
-      "num_leaves": 63,
-      "min_data_in_leaf": 100,
-      "feature_fraction": 0.8,
-      "bagging_fraction": 0.8,
+      "num_leaves": 142,
+      "min_data_in_leaf": 274,
+      "feature_fraction": 0.9575408562902229,
+      "bagging_fraction": 0.9899101138522904,
       "bagging_freq": 1,
-      "lambda_l2": 10.0,
+      "lambda_l2": 3.4811850869411907,
       "seed": 0,
       "num_threads": 1,
-      "best_iteration": 2723,
+      "lambda_l1": 7.922351839829886,
+      "best_iteration": 1977,
       "features": [
         "u_mean",
         "u_pos",
