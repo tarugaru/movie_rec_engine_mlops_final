@@ -173,7 +173,8 @@ class IdIndex:
         return torch.as_tensor(s.map(self.map).fillna(0).astype(int).to_numpy(), dtype=torch.long)
 
 
-def train_mf(train, val, dim=48, lr=3e-3, lam=0.05, lam_b=0.01, epochs=40, batch=2048, patience=4, log=print):
+def train_mf(train, val, dim=48, lr=3e-3, lam=0.05, lam_b=0.01, epochs=40, batch=2048, patience=4, log=print,
+             on_epoch=None):
     torch.manual_seed(SEED)
     uidx, midx = IdIndex(train.user_id), IdIndex(train.movie_id)
     u, i, y = uidx(train.user_id), midx(train.movie_id), torch.tensor(train.rating.to_numpy(), dtype=torch.float32)
@@ -197,6 +198,8 @@ def train_mf(train, val, dim=48, lr=3e-3, lam=0.05, lam_b=0.01, epochs=40, batch
             v = metrics.rmse(val.rating, model(vu, vi).numpy())
         history.append(v)
         log(f"  MF epoch {ep:2d}  val RMSE {v:.4f}")
+        if on_epoch:
+            on_epoch(ep, v)  # e.g. Optuna pruning hook
         if v < best - 1e-4:
             best, bad = v, 0
             best_state = {k: t.clone() for k, t in model.state_dict().items()}
@@ -206,7 +209,7 @@ def train_mf(train, val, dim=48, lr=3e-3, lam=0.05, lam_b=0.01, epochs=40, batch
                 break
     model.load_state_dict(best_state)
     model.eval()
-    return model, uidx, midx, {"dim": dim, "lr": lr, "lam": lam, "lam_b": lam_b, "best_val_rmse": best,
+    return model, uidx, midx, {"dim": dim, "lr": lr, "lam": lam, "lam_b": lam_b, "batch": batch, "best_val_rmse": best,
                                "epochs_run": len(history)}
 
 
@@ -238,15 +241,21 @@ LGB_PARAMS = dict(objective="regression", metric="rmse", learning_rate=0.05, num
                   num_threads=1)  # torch + multi-threaded LightGBM in one process segfaults (OpenMP clash); 1 thread is also deterministic
 
 
-def train_lgbm(train, val, users, movies, log=print):
-    Xtr = build_features(train, train, users, movies, is_train=True)
-    Xva = build_features(val, train, users, movies, is_train=False)
+def lgbm_matrices(train, val, users, movies):
+    """Feature matrices are independent of the model hyperparameters, so tuning builds them once."""
+    return (build_features(train, train, users, movies, is_train=True),
+            build_features(val, train, users, movies, is_train=False))
+
+
+def train_lgbm(train, val, users, movies, params=None, rounds=3000, mats=None, log=print):
+    Xtr, Xva = mats if mats is not None else lgbm_matrices(train, val, users, movies)
+    p = {**LGB_PARAMS, **(params or {})}
     dtr = lgb.Dataset(Xtr, train.rating.to_numpy(float))
     dva = lgb.Dataset(Xva, val.rating.to_numpy(float), reference=dtr)
-    booster = lgb.train(LGB_PARAMS, dtr, num_boost_round=3000, valid_sets=[dva],
+    booster = lgb.train(p, dtr, num_boost_round=rounds, valid_sets=[dva],
                         callbacks=[lgb.early_stopping(50, verbose=False), lgb.log_evaluation(100)])
     pred = booster.predict(Xva, num_iteration=booster.best_iteration, num_threads=1)
-    info = {**{k: v for k, v in LGB_PARAMS.items() if k not in ("verbose",)}, "best_iteration": booster.best_iteration,
+    info = {**{k: v for k, v in p.items() if k != "verbose"}, "best_iteration": booster.best_iteration,
             "features": list(Xtr.columns)}
     return booster, pred, info
 
@@ -277,7 +286,12 @@ def main():
     ap.add_argument("--skip-lgbm", action="store_true")
     ap.add_argument("--epochs", type=int, default=40)
     ap.add_argument("--no-require-beat", action="store_true")
+    ap.add_argument("--config", default=str(ROOT / "configs" / "best.json"),
+                    help="tuned hyperparameters written by tune.py (ignored if the file does not exist)")
     a = ap.parse_args()
+    cfg_path = Path(a.config)
+    cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
+    print(f"hyperparameters: {cfg_path.name if cfg else 'defaults'}")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
@@ -301,7 +315,7 @@ def main():
     models, hparams = {}, {}
     if not a.skip_mf:
         print("training MF (PyTorch)")
-        mf, uidx, midx, hparams["mf"] = train_mf(train, val, epochs=a.epochs)
+        mf, uidx, midx, hparams["mf"] = train_mf(train, val, epochs=a.epochs, **cfg.get("mf", {}))
         rating["MF (PyTorch)"] = metrics.rating_metrics(val.rating, mf_predict(mf, uidx, midx, val))
         ranking["MF (PyTorch)"] = metrics.evaluate_ranking(mf_recommender(mf, uidx, midx), train, val)
         torch.save({"state": mf.state_dict(), "users": uidx.map, "movies": midx.map, "hparams": hparams["mf"]},
@@ -309,7 +323,7 @@ def main():
         models["MF (PyTorch)"] = None
     if not a.skip_lgbm:
         print("training LightGBM")
-        booster, pred, hparams["lgbm"] = train_lgbm(train, val, users, movies)
+        booster, pred, hparams["lgbm"] = train_lgbm(train, val, users, movies, **cfg.get("lgbm", {}))
         rating["LightGBM"] = metrics.rating_metrics(val.rating, pred)
         ranking["LightGBM (re-rank top-300 popular)"] = metrics.evaluate_ranking(
             lgbm_recommender(booster, train, val, users, movies), train, val)

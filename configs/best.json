@@ -1,0 +1,31 @@
+{
+  "meta": {
+    "objective": "val RMSE",
+    "selected_on": "val",
+    "split_manifest_sha256": {
+      "train": "817de2b4933b5032c0c091218a1c116a6eb558e5cf65fe84a6000cd61fba75fc",
+      "val": "89efde0793ef74cc8e0278d2cbd93e71d064fa07bed08f55d269bdafa1fe4b5d"
+    },
+    "mf_best_val_rmse": 0.859796913156277,
+    "lgbm_best_val_rmse_at_search_lr": 0.8895304197175035
+  },
+  "mf": {
+    "dim": 48,
+    "lr": 0.0027354699847779,
+    "lam": 0.06555669217258554,
+    "lam_b": 0.0013196262418422198,
+    "batch": 2048
+  },
+  "lgbm": {
+    "params": {
+      "num_leaves": 142,
+      "min_data_in_leaf": 274,
+      "feature_fraction": 0.9575408562902229,
+      "bagging_fraction": 0.9899101138522904,
+      "lambda_l2": 3.4811850869411907,
+      "lambda_l1": 7.922351839829886,
+      "learning_rate": 0.05
+    },
+    "rounds": 5000
+  }
+}

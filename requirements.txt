@@ -10,3 +10,4 @@ uvicorn
 httpx
 pydantic
 evidently==0.7.23
+optuna

@@ -24,3 +24,4 @@ mlartifacts/
 
 # logs
 logs/
+artifacts/tuning/
