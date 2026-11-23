@@ -1,10 +1,15 @@
-# API contract (Week 1 draft, owner: Member 3)
+# API contract (owner: Member 3)
 
 Source of truth for the code is `serving/schemas.py` (ranges, request/response models) and `serving/request_log.py`
 (log schema). This document explains them. Items marked **TO CONFIRM** need a thumbs-up from the named member before
 the Nov 13 lock.
 
 Run locally: `uvicorn serving.app:create_app --factory --reload`. Interactive docs are at `/docs`.
+
+The API serves `artifacts/lgbm.txt` (written by `python src/train.py`) with the train-only statistics from
+`data/processed/train.csv` (hash-checked against the manifest; the test file is never read). If the model file is
+missing it starts with the stub and `/health` reports `model_loaded: false`. Week 3 replaces the local file with
+`models:/movie-rating@production`.
 
 ## Endpoints
 
@@ -72,21 +77,28 @@ Response:
 }
 ```
 
-`strategy` says how the list was built. **TO CONFIRM (Member 1):** the train.py notes show neither model beats
+`strategy` says how the list was built. Today a known user gets `popular_rerank`: the 300 most popular movies they have
+not rated, re-ranked by the model, best first. **TO CONFIRM (Member 1):** the train.py notes show neither model beats
 most-popular on NDCG@10 (0.0319 MF and 0.0451 LightGBM re-rank, against 0.0585 popular). The field lets the
 implementation switch between pure model ranking, re-ranking popular movies, or popularity alone without changing the
 contract.
 
 ### Fallback
 
-Unknown user or movie IDs are valid input, not errors. They get the global mean (about 3.617) with `fallback: true`.
+Unknown user or movie IDs are valid input, not errors. "Unknown" means not in the ratings the model was fit on. `/predict`
+returns the global mean of those ratings (about 3.617) with `fallback: true` and does not call the model. Overrides
+sent with an unknown ID are logged but do not change the answer.
+
+`/recommend` for an unknown user returns the most popular movies (`strategy: "popular"`, `fallback: true`, reason
+`unknown_user`). Each item's `predicted_rating` there is the movie's mean train rating, not the global mean, so the
+list is not a column of identical numbers.
 
 | `fallback_reason` | Meaning |
 |---|---|
 | `unknown_user` | user_id not in training |
 | `unknown_movie` | movie_id not in training |
 | `unknown_user_and_movie` | both unseen |
-| `model_unavailable` | no registry model loaded (the Week 1 stub always returns this) |
+| `model_unavailable` | no model loaded (the stub always returns this) |
 
 ### Validation errors (HTTP 422)
 
@@ -138,7 +150,9 @@ successful `/predict` or `/recommend` call.
 | `fallback_reason` | TEXT | see the fallback table; NULL when `fallback` is 0 |
 | `true_rating` | REAL | **NULL until backfilled** with `request_log.backfill_true_rating(request_id, rating)` |
 
-Unseen-ID rate for monitoring: `AVG(fallback_reason LIKE 'unknown_%')`.
+Unseen-ID rate for monitoring: `AVG(COALESCE(fallback_reason LIKE 'unknown_%', 0))`. The `COALESCE` matters:
+`fallback_reason` is NULL on non-fallback rows, `NULL LIKE ...` is NULL, and `AVG` skips NULLs, so the bare form
+returns 1.0 whenever any row is a fallback.
 
 Rejected requests (422) are not logged. Count them from the API's HTTP logs if the schema-change scenario needs it.
 **TO CONFIRM (Member 4):** do you need 422s in the table?

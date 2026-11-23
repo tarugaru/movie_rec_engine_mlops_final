@@ -9,56 +9,10 @@ The API loads the production model with:
 The registry uses an alias named `production`. The semantic version
 (v1.0.0) is stored as a tag on the model version.
 
-## 2. API contract (owner: Noah, reviewed by Anisa)
-
-### POST /predict
-Request:
-```json
-{"user_id": 1, "movie_id": 1193}
-```
-Response:
-```json
-{"rating": 4.2, "model_version": "v1.0.0", "fallback": false}
-```
-
-### GET /recommend/{user_id}?n=10
-Response:
-```json
-{
-  "user_id": 1,
-  "model_version": "v1.0.0",
-  "fallback": false,
-  "recommendations": [
-    {"movie_id": 318, "predicted_rating": 4.7},
-    {"movie_id": 858, "predicted_rating": 4.6}
-  ]
-}
-```
-
-### GET /health
-Response:
-```json
-{"status": "ok", "model_version": "v1.0.0"}
-```
-
-### Errors
-- Invalid input returns HTTP 422 (Pydantic validation).
-- Unknown users or movies return the global mean with `"fallback": true`.
-
-## 3. SQLite request log schema
-Table: `requests`
-
-| column | type | notes |
-|---|---|---|
-| id | INTEGER | primary key |
-| timestamp | TEXT | ISO 8601, UTC |
-| endpoint | TEXT | /predict or /recommend |
-| user_id | INTEGER | |
-| movie_id | INTEGER | null for /recommend |
-| prediction | REAL | |
-| model_version | TEXT | |
-| fallback | INTEGER | 0 or 1 |
-| true_rating | REAL | nullable, backfilled later |
+## 2. API contract and 3. SQLite request log (owner: Noah, reviewed by Anisa)
+The endpoints, response JSON, error behaviour and the `request_log` table are specified in
+[api_contract.md](api_contract.md). The code in `serving/schemas.py` and `serving/request_log.py` is the source of
+truth. (The Week 1 draft that was here used different field names and a table called `requests`; it is superseded.)
 
 ## 4. Feature schema (owner: Tallulah)
 TODO: column names, dtypes, and allowed ranges.
