@@ -181,7 +181,7 @@ def train_mf(train, val, dim=48, lr=3e-3, lam=0.05, lam_b=0.01, epochs=40, batch
     vu, vi = uidx(val.user_id), midx(val.movie_id)
     model = BiasedMF(len(uidx), len(midx), dim, train.rating.mean())
     opt = torch.optim.Adam(model.parameters(), lr=lr)
-    best, best_state, bad, history = (1e9, None, 0, [])
+    best, best_state, bad, history, best_epoch = (1e9, None, 0, [], 0)
     for ep in range(1, epochs + 1):
         model.train()
         perm = torch.randperm(len(y))
@@ -201,7 +201,7 @@ def train_mf(train, val, dim=48, lr=3e-3, lam=0.05, lam_b=0.01, epochs=40, batch
         if on_epoch:
             on_epoch(ep, v)  # e.g. Optuna pruning hook
         if v < best - 1e-4:
-            best, bad = v, 0
+            best, bad, best_epoch = v, 0, ep
             best_state = {k: t.clone() for k, t in model.state_dict().items()}
         else:
             bad += 1
@@ -210,7 +210,7 @@ def train_mf(train, val, dim=48, lr=3e-3, lam=0.05, lam_b=0.01, epochs=40, batch
     model.load_state_dict(best_state)
     model.eval()
     return model, uidx, midx, {"dim": dim, "lr": lr, "lam": lam, "lam_b": lam_b, "batch": batch, "best_val_rmse": best,
-                               "epochs_run": len(history)}
+                               "best_epoch": best_epoch, "epochs_run": len(history)}
 
 
 def mf_predict(model, uidx, midx, df):
@@ -280,6 +280,7 @@ def lgbm_recommender(booster, train, val, users, movies, n_cand=300):
 
 # ---------------------------------------------------------------------------------------------------- main
 def main():
+    global DAMP
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "artifacts"))
     ap.add_argument("--skip-mf", action="store_true")
@@ -292,6 +293,7 @@ def main():
     cfg_path = Path(a.config)
     cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
     print(f"hyperparameters: {cfg_path.name if cfg else 'defaults'}")
+    DAMP = cfg.get("damp", DAMP)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()

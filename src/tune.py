@@ -6,11 +6,16 @@
   * Because the search selects on val, the tuned val RMSE is slightly optimistic; the unbiased number is the
     final test evaluation.
 
-Usage: python src/tune.py [--model mf|lgbm|both] [--trials 25] [--seed 0]
+Usage: python src/tune.py [--model mf|lgbm|both] [--trials 25] [--seed 0] [--damp-sweep] [--freeze]
+  --trials 0     adds no trials; just re-reads the stored studies (use with --damp-sweep / --freeze)
+  --damp-sweep   pick the label-stat shrinkage (train.DAMP) by val RMSE with the best LightGBM params
+  --freeze       choose the model to ship (lowest val RMSE), stamp + hash the config; final scripts must verify it
 """
 import argparse
+import hashlib
 import json
 import time
+from datetime import datetime, timezone
 
 import optuna
 
@@ -40,6 +45,7 @@ def tune_mf(train, val, trials, seed, storage):
         *_, info = T.train_mf(train, val, epochs=MF_MAX_EPOCHS, patience=3, log=lambda *_: None, on_epoch=prune,
                               **params)
         trial.set_user_attr("epochs_run", info["epochs_run"])
+        trial.set_user_attr("best_epoch", info["best_epoch"])
         return info["best_val_rmse"]
 
     study = optuna.create_study(study_name="mf", storage=storage, load_if_exists=True, direction="minimize",
@@ -72,11 +78,40 @@ def tune_lgbm(train, val, users, movies, trials, seed, storage):
     return study
 
 
+DAMP_GRID = (2.0, 5.0, 10.0, 20.0)
+
+
+def sweep_damp(train, val, users, movies, params, grid=DAMP_GRID):
+    """Val RMSE of LightGBM (fixed best params, search lr) for each shrinkage value. Rebuilds features per value."""
+    default, out = T.DAMP, {}
+    try:
+        for d in grid:
+            T.DAMP = d
+            mats = T.lgbm_matrices(train, val, users, movies)
+            _, pred, _ = T.train_lgbm(train, val, None, None, params={**params, "learning_rate": LGB_SEARCH_LR},
+                                      rounds=LGB_SEARCH_ROUNDS, mats=mats, log=lambda *_: None)
+            out[d] = metrics.rmse(val.rating, pred)
+            print(f"DAMP {d:>5}: val RMSE {out[d]:.4f}")
+    finally:
+        T.DAMP = default
+    best = min(out, key=out.get)
+    # prefer the current default unless another value is a real (>1e-4) improvement
+    return (default if out.get(default, 9) - out[best] <= 1e-4 else best), out
+
+
+def config_hash(cfg: dict) -> str:
+    """sha256 of the tuned hyperparameters only (mf, lgbm, damp) - what final training must not change."""
+    core = {k: cfg[k] for k in ("mf", "lgbm", "damp") if k in cfg}
+    return hashlib.sha256(json.dumps(core, sort_keys=True).encode()).hexdigest()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", choices=["mf", "lgbm", "both"], default="both")
     ap.add_argument("--trials", type=int, default=25, help="trials to ADD per model in this run")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--damp-sweep", action="store_true")
+    ap.add_argument("--freeze", action="store_true")
     a = ap.parse_args()
 
     optuna.logging.set_verbosity(optuna.logging.INFO)
@@ -98,6 +133,13 @@ def main():
         s.trials_dataframe().to_csv(tdir / "mf_trials.csv", index=False)
         cfg["mf"] = {k: v for k, v in s.best_params.items()}
         cfg["meta"]["mf_best_val_rmse"] = s.best_value
+        cfg["meta"]["mf_search"] = {"best_trial": s.best_trial.number, "n_trials": len(s.trials),
+                                    "n_pruned": sum(t.state.name == "PRUNED" for t in s.trials), "seed": a.seed}
+        be = s.best_trial.user_attrs.get("best_epoch")
+        if be is None:  # trial predates best_epoch logging: refit once with the winning params (deterministic seed)
+            *_, info = T.train_mf(train, val, epochs=MF_MAX_EPOCHS, patience=3, log=lambda *_: None, **s.best_params)
+            be = info["best_epoch"]
+        cfg["meta"]["mf_best_epoch"] = be
         print(f"MF best val RMSE {s.best_value:.4f}  {s.best_params}")
 
     if a.model in ("lgbm", "both"):
@@ -105,7 +147,26 @@ def main():
         s.trials_dataframe().to_csv(tdir / "lgbm_trials.csv", index=False)
         cfg["lgbm"] = {"params": {**s.best_params, "learning_rate": LGB_FINAL_LR}, "rounds": LGB_FINAL_ROUNDS}
         cfg["meta"]["lgbm_best_val_rmse_at_search_lr"] = s.best_value
+        cfg["meta"]["lgbm_search"] = {"best_trial": s.best_trial.number, "n_trials": len(s.trials), "seed": a.seed}
         print(f"LightGBM best val RMSE {s.best_value:.4f} (lr {LGB_SEARCH_LR})  {s.best_params}")
+
+    if a.damp_sweep:
+        if "lgbm" not in cfg:
+            raise SystemExit("run the LightGBM search first (need best params for the DAMP sweep)")
+        best_damp, res = sweep_damp(train, val, users, movies, cfg["lgbm"]["params"])
+        cfg["damp"] = best_damp
+        cfg["meta"]["damp_sweep_val_rmse"] = {str(k): v for k, v in res.items()}
+        print(f"chosen DAMP: {best_damp}")
+
+    if a.freeze:
+        mf_r, lg_r = cfg["meta"].get("mf_best_val_rmse"), cfg["meta"].get("lgbm_best_val_rmse_at_search_lr")
+        if mf_r is None or lg_r is None:
+            raise SystemExit("freeze needs both MF and LightGBM results in the config")
+        cfg["meta"]["selected_model"] = "mf" if mf_r <= lg_r else "lgbm"
+        cfg["meta"]["selection_rule"] = "lowest validation RMSE (LightGBM compared at its search lr, a conservative bound)"
+        cfg["meta"]["frozen_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        cfg["meta"]["config_sha256"] = config_hash(cfg)
+        print(f"FROZEN: ship {cfg['meta']['selected_model']}  config_sha256 {cfg['meta']['config_sha256'][:12]}")
 
     cfg_path.write_text(json.dumps(cfg, indent=2))
     print(f"wrote {cfg_path} in {time.time() - t0:.0f}s. Now run: python src/train.py")
