@@ -7,7 +7,29 @@
       "val": "89efde0793ef74cc8e0278d2cbd93e71d064fa07bed08f55d269bdafa1fe4b5d"
     },
     "mf_best_val_rmse": 0.859796913156277,
-    "lgbm_best_val_rmse_at_search_lr": 0.8895304197175035
+    "mf_search": {
+      "best_trial": 6,
+      "n_trials": 26,
+      "n_pruned": 16,
+      "seed": 0
+    },
+    "mf_best_epoch": 10,
+    "lgbm_best_val_rmse_at_search_lr": 0.8895304197175035,
+    "lgbm_search": {
+      "best_trial": 22,
+      "n_trials": 26,
+      "seed": 0
+    },
+    "damp_sweep_val_rmse": {
+      "2.0": 0.8896756214528537,
+      "5.0": 0.8897735026098074,
+      "10.0": 0.8900565865405452,
+      "20.0": 0.8905554387521573
+    },
+    "selected_model": "mf",
+    "selection_rule": "lowest validation RMSE (LightGBM compared at its search lr, a conservative bound)",
+    "frozen_at": "2026-11-23T21:23:08+00:00",
+    "config_sha256": "4027d2d66db8b625387f3d33c74c7f675f23b0fa21b007171e0b645cabccf4d6"
   },
   "mf": {
     "dim": 48,
@@ -27,5 +49,6 @@
       "learning_rate": 0.05
     },
     "rounds": 5000
-  }
+  },
+  "damp": 5.0
 }

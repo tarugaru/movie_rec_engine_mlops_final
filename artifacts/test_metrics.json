@@ -1,0 +1,86 @@
+{
+  "evaluated_on": "test",
+  "evaluated_at": "2026-11-23T21:37:40+00:00",
+  "forced_rerun": false,
+  "test_sha256": "48770c5605742bd1a93985f48bdebf5610137d8d15004c78bcbb20f23feb74ba",
+  "config_sha256": "4027d2d66db8b625387f3d33c74c7f675f23b0fa21b007171e0b645cabccf4d6",
+  "final_manifest": "2026-11-23T21:26:09+00:00",
+  "history": "train+val",
+  "rating": {
+    "global mean": {
+      "rmse": 1.1608743049514294,
+      "mae": 0.9581255285346845
+    },
+    "user mean": {
+      "rmse": 1.0839481607507744,
+      "mae": 0.8587688217657039
+    },
+    "item mean": {
+      "rmse": 0.9923661993154933,
+      "mae": 0.7894617068960617
+    },
+    "user+item bias (damped)": {
+      "rmse": 0.9251210060810412,
+      "mae": 0.7291312847135076
+    },
+    "MF (PyTorch)": {
+      "rmse": 0.8689410074686484,
+      "mae": 0.6808407715149066
+    },
+    "LightGBM": {
+      "rmse": 0.8973895489395237,
+      "mae": 0.7032555180660164
+    }
+  },
+  "ranking": {
+    "most popular": {
+      "ndcg@10": 0.05693703869486784,
+      "recall@10": 0.04794193115915036,
+      "precision@10": 0.04445971482563134,
+      "hit_rate@10": 0.2755540285174369,
+      "users_evaluated": 5821
+    },
+    "most popular (positives)": {
+      "ndcg@10": 0.05840663012501456,
+      "recall@10": 0.04932716011983653,
+      "precision@10": 0.045542003092252197,
+      "hit_rate@10": 0.27194640096203404,
+      "users_evaluated": 5821
+    },
+    "MF (PyTorch)": {
+      "ndcg@10": 0.024722896444146058,
+      "recall@10": 0.02353002553270695,
+      "precision@10": 0.02111321078852431,
+      "hit_rate@10": 0.15117677375021474,
+      "users_evaluated": 5821
+    },
+    "LightGBM (re-rank top-300 popular)": {
+      "ndcg@10": 0.045547657635431796,
+      "recall@10": 0.03979389155664888,
+      "precision@10": 0.035784229513829244,
+      "hit_rate@10": 0.2298574128156674,
+      "users_evaluated": 5821
+    }
+  },
+  "coverage": {
+    "unseen_user_pct": 0.0,
+    "unseen_movie_pct": 0.02919452310746504
+  },
+  "best_baseline": {
+    "name": "user+item bias (damped)",
+    "rmse": 0.9251210060810412
+  },
+  "shipped_model": {
+    "name": "MF (PyTorch)",
+    "rmse": 0.8689410074686484,
+    "beats_best_baseline": true,
+    "rmse_diff_vs_baseline_ci95": [
+      -0.059742750157633875,
+      -0.05297213721432459
+    ]
+  },
+  "rows": 102759,
+  "users": 6040,
+  "heldout_mean_rating": 3.416897789974601,
+  "heldout_positive_rate": 0.5160131959244446
+}

@@ -25,3 +25,5 @@ mlartifacts/
 # logs
 logs/
 artifacts/tuning/
+artifacts/final/*.pt
+artifacts/final/*.txt
