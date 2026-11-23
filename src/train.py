@@ -178,7 +178,7 @@ def train_mf(train, val, dim=48, lr=3e-3, lam=0.05, lam_b=0.01, epochs=40, batch
     torch.manual_seed(SEED)
     uidx, midx = IdIndex(train.user_id), IdIndex(train.movie_id)
     u, i, y = uidx(train.user_id), midx(train.movie_id), torch.tensor(train.rating.to_numpy(), dtype=torch.float32)
-    vu, vi = uidx(val.user_id), midx(val.movie_id)
+    vu, vi = (uidx(val.user_id), midx(val.movie_id)) if val is not None else (None, None)
     model = BiasedMF(len(uidx), len(midx), dim, train.rating.mean())
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     best, best_state, bad, history, best_epoch = (1e9, None, 0, [], 0)
@@ -193,6 +193,9 @@ def train_mf(train, val, dim=48, lr=3e-3, lam=0.05, lam_b=0.01, epochs=40, batch
             opt.zero_grad()
             loss.backward()
             opt.step()
+        if val is None:  # fixed-epoch mode (retrain on train+val): no validation signal, no early stopping
+            history.append(float("nan"))
+            continue
         model.eval()
         with torch.no_grad():
             v = metrics.rmse(val.rating, model(vu, vi).numpy())
@@ -207,10 +210,11 @@ def train_mf(train, val, dim=48, lr=3e-3, lam=0.05, lam_b=0.01, epochs=40, batch
             bad += 1
             if bad >= patience:
                 break
-    model.load_state_dict(best_state)
+    if best_state is not None:
+        model.load_state_dict(best_state)
     model.eval()
-    return model, uidx, midx, {"dim": dim, "lr": lr, "lam": lam, "lam_b": lam_b, "batch": batch, "best_val_rmse": best,
-                               "best_epoch": best_epoch, "epochs_run": len(history)}
+    return model, uidx, midx, {"dim": dim, "lr": lr, "lam": lam, "lam_b": lam_b, "batch": batch, "best_val_rmse": best if val is not None else None,
+                               "best_epoch": best_epoch if val is not None else epochs, "epochs_run": len(history)}
 
 
 def mf_predict(model, uidx, midx, df):
@@ -248,9 +252,15 @@ def lgbm_matrices(train, val, users, movies):
 
 
 def train_lgbm(train, val, users, movies, params=None, rounds=3000, mats=None, log=print):
+    """val=None -> train exactly `rounds` rounds (retrain on train+val); mats is then (Xtr, None)."""
     Xtr, Xva = mats if mats is not None else lgbm_matrices(train, val, users, movies)
     p = {**LGB_PARAMS, **(params or {})}
     dtr = lgb.Dataset(Xtr, train.rating.to_numpy(float))
+    if val is None:
+        booster = lgb.train(p, dtr, num_boost_round=rounds)
+        info = {**{k: v for k, v in p.items() if k != "verbose"}, "best_iteration": rounds,
+                "features": list(Xtr.columns)}
+        return booster, None, info
     dva = lgb.Dataset(Xva, val.rating.to_numpy(float), reference=dtr)
     booster = lgb.train(p, dtr, num_boost_round=rounds, valid_sets=[dva],
                         callbacks=[lgb.early_stopping(50, verbose=False), lgb.log_evaluation(100)])

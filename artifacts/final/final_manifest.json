@@ -1,0 +1,82 @@
+{
+  "trained_at": "2026-11-23T21:26:09+00:00",
+  "selected_model": "mf",
+  "config_sha256": "4027d2d66db8b625387f3d33c74c7f675f23b0fa21b007171e0b645cabccf4d6",
+  "trained_on": "train+val",
+  "rows": {
+    "train": 797758,
+    "val": 99692,
+    "combined": 897450
+  },
+  "damp": 5.0,
+  "source_hashes": {
+    "train": "817de2b4933b5032c0c091218a1c116a6eb558e5cf65fe84a6000cd61fba75fc",
+    "val": "89efde0793ef74cc8e0278d2cbd93e71d064fa07bed08f55d269bdafa1fe4b5d"
+  },
+  "stopping_scale": 1.1249652150150797,
+  "models": {
+    "mf": {
+      "derived_best_epoch": 10,
+      "train_only_val_rmse": 0.859796913156277,
+      "final_epochs": 11,
+      "hparams": {
+        "dim": 48,
+        "lr": 0.0027354699847779,
+        "lam": 0.06555669217258554,
+        "lam_b": 0.0013196262418422198,
+        "batch": 2048
+      },
+      "n_users": 6040,
+      "n_movies": 3683
+    },
+    "lgbm": {
+      "derived_best_iteration": 1977,
+      "train_only_val_rmse": 0.8886054226507852,
+      "final_rounds": 2224,
+      "params": {
+        "num_leaves": 142,
+        "min_data_in_leaf": 274,
+        "feature_fraction": 0.9575408562902229,
+        "bagging_fraction": 0.9899101138522904,
+        "lambda_l2": 3.4811850869411907,
+        "lambda_l1": 7.922351839829886,
+        "learning_rate": 0.05
+      },
+      "features": [
+        "u_mean",
+        "u_pos",
+        "u_std",
+        "i_mean",
+        "i_pos",
+        "i_std",
+        "u_cnt",
+        "i_cnt",
+        "ug_mean",
+        "ug_pos",
+        "gender",
+        "age",
+        "occupation",
+        "year",
+        "g_Action",
+        "g_Adventure",
+        "g_Animation",
+        "g_Children's",
+        "g_Comedy",
+        "g_Crime",
+        "g_Documentary",
+        "g_Drama",
+        "g_Fantasy",
+        "g_Film-Noir",
+        "g_Horror",
+        "g_Musical",
+        "g_Mystery",
+        "g_Romance",
+        "g_Sci-Fi",
+        "g_Thriller",
+        "g_War",
+        "g_Western",
+        "movie_age"
+      ]
+    }
+  }
+}
