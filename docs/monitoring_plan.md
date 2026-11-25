@@ -37,8 +37,8 @@ Noise-floor results (`python -m monitoring.noise_floor`, real ML-1M data):
 | Comparison | Max PSI | 95th pct PSI | Worst feature |
 |---|---|---|---|
 | split_half (20 repeats) | 0.0013 | 0.0005 | occupation |
-| month_to_month (May 2000 to Jan 2001, 8 pairs) | 0.3155 | 0.1049 | occupation (2000-09 → 2000-10) |
-| split_pairs (train/val/test) | 0.1153 | 0.0523 | item_rating_count (train → test) |
+| month_to_month (May 2000 to Jan 2001, 8 pairs) | 0.3155 | 0.0987 | occupation (2000-09 → 2000-10) |
+| split_pairs (train/val/test) | 0.1153 | 0.0524 | item_rating_count (train → test) |
 
 ML-1M activity is concentrated in 2000. From February 2001 on, each month has fewer than 250 distinct users, so
 per-user features such as occupation are not comparable between windows. Month-to-month PSI was therefore computed
@@ -53,9 +53,10 @@ Reading the results:
   by user, so the effective sample is closer to the number of users than the number of rows, and a 21-category
   feature like occupation moves with which users happen to be active. We treat this as natural population
   variation plus sampling noise, not model-relevant drift.
-- The 95th percentile (0.105) is consistent with the "up to about 0.1 month to month" in the EDA.
+- The 95th percentile (0.099) is consistent with the "up to about 0.1 month to month" in the EDA.
 - train → test reaches 0.115 on item_rating_count, which is why the Evidently reference is a half of the
   test file rather than the training data.
+- Monitored `user_mean_rating` and `item_mean_rating` use the same shrinkage as training (pseudo-count 5, read from `configs/best.json`), so the monitored features match what the model's feature pipeline produces. Switching from raw to damped means changed no threshold decision.
 - Decision: keep the alert at 0.2 (1.7x above the largest split_half/split_pairs value). Batches with few
   distinct users can false-alarm on user-level features, so the monitoring DAG should skip user-level drift
   checks below about 300 distinct users (planned for Week 3).

@@ -16,10 +16,18 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+
 from .schema import GENRE_COLS, GENRES, TARGET_COL
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_DAMP = 5.0   # same shrinkage pseudo-count as DAMP in src/train.py
 
+def load_damp(config_path: Path = ROOT / "configs" / "best.json") -> float:
+    """Shrinkage used for the user/item means. Read from the frozen training config so it cannot drift out of sync."""
+    try:
+        return float(json.loads(Path(config_path).read_text()).get("damp", DEFAULT_DAMP))
+    except FileNotFoundError:
+        return DEFAULT_DAMP
 
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
@@ -58,13 +66,17 @@ def _prepare_movies(movies: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_feature_frame(ratings: pd.DataFrame, train: pd.DataFrame, users: pd.DataFrame,
-                        movies: pd.DataFrame) -> pd.DataFrame:
+                        movies: pd.DataFrame, damp: float | None = None) -> pd.DataFrame:
     """One row per rating with the model-facing features, plus true_rating (the label).
 
     `ratings` is the rows to describe (e.g. test); `train` supplies the user/item rating statistics.
     Users/movies absent from train get the global mean and a count of 0 (same idea as the API fallback).
+    Means are shrunk toward the global mean exactly as in src/train.py: (sum + damp * mu) / (n + damp).
     """
+    
+    damp = load_damp() if damp is None else damp
     mu = float(train.rating.mean())
+
     u = train.groupby("user_id").rating.agg(user_mean_rating="mean", user_rating_count="count").reset_index()
     i = train.groupby("movie_id").rating.agg(item_mean_rating="mean", item_rating_count="count").reset_index()
     df = (ratings[["user_id", "movie_id", "rating", "timestamp"]]
@@ -77,6 +89,11 @@ def build_feature_frame(ratings: pd.DataFrame, train: pd.DataFrame, users: pd.Da
     for c in ("user_rating_count", "item_rating_count"):
         df[c] = df[c].fillna(0).astype(int)
     df = df.rename(columns={"rating": TARGET_COL})
+    # train.py shrinks label-derived means toward the global mean. mean * count recovers the sum, and unseen ids
+    # (count 0) come out as exactly mu. this matches the API fallback behavior.
+    for prefix in ("user", "item"):
+        n, m = df[f"{prefix}_rating_count"], df[f"{prefix}_mean_rating"]
+        df[f"{prefix}_mean_rating"] = (m * n + damp * mu) / (n + damp)
     df[TARGET_COL] = df[TARGET_COL].astype(float)
     for c in ("age", "occupation", "movie_year"):
         df[c] = df[c].astype(int)
