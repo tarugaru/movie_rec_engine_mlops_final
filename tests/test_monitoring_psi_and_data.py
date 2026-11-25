@@ -51,15 +51,33 @@ def test_psi_empty_input_is_nan():
 
 
 # ------------------------------------------------------------------------------------------------ data_io
-def test_feature_frame_uses_train_statistics_only():
+def test_feature_frame_uses_damped_train_statistics_only():
+    """Means are shrunk like src/train.py: (sum + damp * mu) / (n + damp), from TRAIN rows only."""
     users, movies, ratings = make_raw(n_users=50, per_user=40, seed=3)
     train, _, test = per_user_split(ratings)
-    frame = data_io.build_feature_frame(test, train, users, movies)
+    frame = data_io.build_feature_frame(test, train, users, movies, damp=5.0)
     uid = int(frame.user_id.iloc[0])
-    assert frame.loc[frame.user_id == uid, "user_mean_rating"].iloc[0] == pytest.approx(
-        train.loc[train.user_id == uid, "rating"].mean())
-    assert frame.loc[frame.user_id == uid, "user_rating_count"].iloc[0] == (train.user_id == uid).sum()
+    mu = train.rating.mean()
+    rows = train[train.user_id == uid]
+    expected = (rows.rating.sum() + 5.0 * mu) / (len(rows) + 5.0)
+    assert frame.loc[frame.user_id == uid, "user_mean_rating"].iloc[0] == pytest.approx(expected)
+    assert frame.loc[frame.user_id == uid, "user_rating_count"].iloc[0] == len(rows)
 
+
+def test_damp_zero_gives_raw_means_and_damping_pulls_toward_global_mean():
+    users, movies, ratings = make_raw(n_users=50, per_user=40, seed=3)
+    train, _, test = per_user_split(ratings)
+    raw = data_io.build_feature_frame(test, train, users, movies, damp=0.0)
+    damped = data_io.build_feature_frame(test, train, users, movies, damp=50.0)
+    mu = train.rating.mean()
+    assert (abs(damped.user_mean_rating - mu) <= abs(raw.user_mean_rating - mu) + 1e-9).all()
+
+
+def test_load_damp_reads_the_training_config(tmp_path):
+    cfg = tmp_path / "best.json"
+    cfg.write_text(json.dumps({"damp": 7.5}))
+    assert data_io.load_damp(cfg) == 7.5
+    assert data_io.load_damp(tmp_path / "missing.json") == data_io.DEFAULT_DAMP
 
 def test_unseen_ids_get_global_mean_and_zero_count():
     users, movies, ratings = make_raw(n_users=30, per_user=30, seed=4)

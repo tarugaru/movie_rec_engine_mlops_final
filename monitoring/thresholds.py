@@ -13,6 +13,8 @@ RANGE_VIOLATION = "range_violation"    # value outside allowed range / allowed s
 SCHEMA_MISMATCH = "schema_mismatch"    # column missing, unexpected, or wrong dtype
 HTTP_422 = "http_422"                  # API rejected the request (checked from the API replay, not Evidently)
 
+# Signals the wrapper itself can raise from a batch (HTTP_422 comes from the API replay, so it is not here).
+ALERT_SIGNALS = [DATA_DRIFT, PREDICTION_DRIFT, RMSE_RISE, NDCG_DROP, UNSEEN_IDS, RANGE_VIOLATION, SCHEMA_MISMATCH]
 
 @dataclass(frozen=True)
 class Thresholds:
