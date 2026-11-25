@@ -27,3 +27,4 @@ logs/
 artifacts/tuning/
 artifacts/final/*.pt
 artifacts/final/*.txt
+monitoring/workspace/
