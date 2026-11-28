@@ -1,2 +1,1 @@
 mlflow-skinny==2.17.2
-evidently==0.7.23
