@@ -9,7 +9,7 @@ Final Project in MLOps
 
 ### First-time setup
 ```bash
-git clone <repo-url>
+git clone (https://github.com/tarugaru/movie_rec_engine_mlops_final.git)
 cd movie_rec_engine_mlops_final
 cp .env.example .env
 ```
