@@ -1,4 +1,4 @@
-# API contract (Week 1 draft, owner: Member 3)
+# API contract (owner: Member 3)
 
 Source of truth for the code is `serving/schemas.py` (ranges, request/response models) and `serving/request_log.py`
 (log schema). This document explains them. Items marked **TO CONFIRM** need a thumbs-up from the named member before
@@ -72,21 +72,31 @@ Response:
 }
 ```
 
-`strategy` says how the list was built. **TO CONFIRM (Member 1):** the train.py notes show neither model beats
-most-popular on NDCG@10 (0.0319 MF and 0.0451 LightGBM re-rank, against 0.0585 popular). The field lets the
-implementation switch between pure model ranking, re-ranking popular movies, or popularity alone without changing the
-contract.
+`strategy` says how the list was built. The server picks it with `RECOMMEND_STRATEGY`:
+
+| Value | Meaning |
+|---|---|
+| `popular_rerank` (default) | the 300 most popular movies the user has not rated, re-ranked by the MF predicted rating |
+| `mf_rank` | every movie the user has not rated, ranked by MF score |
+| `popular` | most popular unrated movies, in popularity order (MF score shown). Also what a user the model has never seen gets, with `fallback: true` |
+
+Movies the user already rated (train + val) are never recommended. **TO CONFIRM (Member 1):** the default is a
+judgment call. Neither model beats most-popular on NDCG@10 (test: MF 0.0247, LightGBM re-rank 0.0455, popular
+0.0569), and nobody has yet measured MF re-ranking the top 300. Switching is one environment variable, no contract change.
 
 ### Fallback
 
-Unknown user or movie IDs are valid input, not errors. They get the global mean (about 3.617) with `fallback: true`.
+Unknown user or movie IDs are valid input, not errors. They get the model's global mean (about 3.60) with `fallback: true`.
 
 | `fallback_reason` | Meaning |
 |---|---|
 | `unknown_user` | user_id not in training |
 | `unknown_movie` | movie_id not in training |
 | `unknown_user_and_movie` | both unseen |
-| `model_unavailable` | no registry model loaded (the Week 1 stub always returns this) |
+| `model_unavailable` | no model could be loaded, so the stub is serving (`/health` shows `model_loaded: false`) |
+
+"Unknown" means not in the shipped model's training data (train + val). A movie that exists in movies.dat but was never
+rated in train or val is `unknown_movie`. The fallback value is the model's global mean (about 3.60, train + val).
 
 ### Validation errors (HTTP 422)
 
@@ -130,7 +140,7 @@ successful `/predict` or `/recommend` call.
 | `endpoint` | TEXT | `predict` or `recommend` |
 | `user_id` | INTEGER | |
 | `movie_id` | INTEGER | NULL for recommend |
-| `inputs_json` | TEXT | features the model saw: looked-up values with overrides applied |
+| `inputs_json` | TEXT | flat JSON of the features the model saw (see below) |
 | `prediction` | REAL | predicted rating (predict); NULL for recommend |
 | `output_json` | TEXT | recommend: the returned list; NULL for predict |
 | `model_version` | TEXT | |
@@ -138,12 +148,33 @@ successful `/predict` or `/recommend` call.
 | `fallback_reason` | TEXT | see the fallback table; NULL when `fallback` is 0 |
 | `true_rating` | REAL | **NULL until backfilled** with `request_log.backfill_true_rating(request_id, rating)` |
 
+`inputs_json` for `/predict` uses the monitoring column names (`monitoring/schema.py`): `user_id`, `movie_id`,
+`gender`, `age`, `occupation`, `movie_year`, `user_mean_rating`, `user_rating_count`, `item_mean_rating`,
+`item_rating_count`, and the 18 genre flags `g_<Genre>` (0/1). Looked-up values come first and `overrides` replace
+them, so an injected value is what gets logged. Rating means are shrunk toward the train mean with the same `damp` as
+training, and the stats come from train only, exactly as in `monitoring/data_io.build_feature_frame`. For an unseen
+user or movie: mean = train mean, count = 0, and the demographic or year/genre fields are absent. For `/recommend` it is
+`{"user_id", "n"}`.
+
+The shipped model is matrix factorization, which only uses the IDs. `overrides` therefore change what is logged and
+monitored, not the predicted rating. Demographic or range drift shows up as input drift but not as prediction drift.
+
 Unseen-ID rate for monitoring: `AVG(fallback_reason LIKE 'unknown_%')`.
 
 Rejected requests (422) are not logged. Count them from the API's HTTP logs if the schema-change scenario needs it.
 **TO CONFIRM (Member 4):** do you need 422s in the table?
 
-## Model URI
+## Model loading
 
-The API loads `models:/movie-rating@production` from MLflow. **TO CONFIRM (Member 2):** registered model name
-`movie-rating`, alias `production`, semver tag `v1.0.0` returned as `model_version`.
+`MODEL_URI` (default `models:/movie-rating@production`) is read from the MLflow registry at `MLFLOW_TRACKING_URI`
+once at startup. What the registering side (Member 2) must provide:
+
+- registered model `movie-rating` with alias `production`;
+- the model version's artifacts contain `mf.pt` exactly as written by `src/final_train.py`, at any depth (a plain
+  artifact folder and a pyfunc `artifacts={"checkpoint": "mf.pt"}` have both been tested);
+- a tag `semver` on that version (e.g. `v1.0.0`). It is returned as `model_version`. Without it the API reports
+  `v<registry version number>`.
+
+`MODEL_SOURCE`: `auto` (default) tries the registry, then a local `artifacts/final/mf.pt` (`model_version: "local"`),
+then the stub. `registry` and `local` use only that source. The startup log says which one was used, and `/health`
+shows `model_loaded` and `model_version`. A registry change needs `docker compose restart api`.

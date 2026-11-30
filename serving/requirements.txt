@@ -1,0 +1,9 @@
+# Runtime dependencies of the API container (serving/Dockerfile). PyTorch is installed separately in the Dockerfile
+# from the CPU-only wheel index; it is only used to read mf.pt once at startup.
+fastapi==0.165.0
+uvicorn==0.40.0
+pydantic==2.13.4
+numpy==2.4.6
+pandas==3.0.3
+# the client must match the MLflow server's version (docker/mlflow/requirements.txt)
+mlflow-skinny==2.17.2
