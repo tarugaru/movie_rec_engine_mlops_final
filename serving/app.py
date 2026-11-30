@@ -1,50 +1,27 @@
 """FastAPI app: /health, /predict, /recommend/{user_id}.
 
-Week 1 skeleton. The endpoints, schemas and request log are final; the model behind them is a stub. Week 2/3 replaces
-`StubPredictor` with one that loads models:/movie-rating@production, implements the global-mean fallback for unknown
-IDs, and resolves features (lookups + overrides). Anything with a `predict` and a `recommend` method of the same shape
-can be passed to `create_app`.
+The endpoints, schemas and request log are final. The model behind them is a `Predictor` (see app_types.py):
+`serving.predictor.LightGBMPredictor` loads artifacts/lgbm.txt (Week 2); Week 3 swaps in models:/movie-rating@production.
+`create_app()` uses the real predictor when the artifacts exist and otherwise `StubPredictor`, which answers with the
+global mean and says `model_unavailable`. Anything with a `predict` and a `recommend` method of the same shape can be
+passed to `create_app`.
 
 Run locally:  uvicorn serving.app:create_app --factory --reload
 """
+import logging
 import uuid
-from dataclasses import dataclass, field
-from typing import Optional, Protocol
+from typing import Optional
 
 from fastapi import FastAPI, Path, Query
 
 from . import request_log
+from .app_types import Prediction, Predictor, Recommendations  # noqa: F401  (re-exported)
 from .schemas import (DEFAULT_TOP_N, MAX_ID, MAX_TOP_N, HealthResponse, PredictRequest, PredictResponse,
                       Recommendation, RecommendResponse)
 
-GLOBAL_MEAN = 3.617  # mean train rating (data/processed/train.csv); the fallback prediction
+log = logging.getLogger(__name__)
 
-
-@dataclass
-class Prediction:
-    rating: float
-    model_version: str
-    features: dict = field(default_factory=dict)  # what the model saw; goes to request_log.inputs_json
-    fallback: bool = False
-    fallback_reason: Optional[str] = None
-
-
-@dataclass
-class Recommendations:
-    items: list  # list[Recommendation]
-    model_version: str
-    strategy: str
-    features: dict = field(default_factory=dict)
-    fallback: bool = False
-    fallback_reason: Optional[str] = None
-
-
-class Predictor(Protocol):
-    model_loaded: bool
-    model_version: str
-
-    def predict(self, user_id: int, movie_id: int, overrides: Optional[dict]) -> Prediction: ...
-    def recommend(self, user_id: int, n: int) -> Recommendations: ...
+GLOBAL_MEAN = 3.617  # mean train rating (data/processed/train.csv); only the stub uses it, the real predictor computes it
 
 
 class StubPredictor:
@@ -62,8 +39,18 @@ class StubPredictor:
                                fallback=True, fallback_reason="model_unavailable")
 
 
+def default_predictor() -> Predictor:
+    """The real predictor if its artifacts are on disk, else the stub (the API still starts and /health says so)."""
+    try:
+        from .predictor import load_default_predictor
+        return load_default_predictor()
+    except FileNotFoundError as e:
+        log.warning("no model loaded, serving the stub: %s", e)
+        return StubPredictor()
+
+
 def create_app(predictor: Optional[Predictor] = None, log_db_path=request_log.DEFAULT_DB_PATH) -> FastAPI:
-    predictor = predictor or StubPredictor()
+    predictor = predictor or default_predictor()
     request_log.init_db(log_db_path)
     app = FastAPI(title="Movie Rating API", version="0.1.0")
     app.state.predictor = predictor
