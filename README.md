@@ -26,10 +26,21 @@ The first build takes a few minutes.
 ### URLs
 - Airflow: http://localhost:8080 (login from `.env`)
 - MLflow: http://localhost:5000
+- API: http://localhost:8000 (interactive docs at /docs)
 
 ### Smoke test
 In Airflow, unpause and trigger `hello_world`. Both tasks should go green,
 and an experiment named `smoke-test` should appear in MLflow.
+
+### API smoke test
+```bash
+curl localhost:8000/health        # model_loaded should be true; model_version is v1.0.0 once registered, "local" if not
+curl -X POST localhost:8000/predict -H 'content-type: application/json' -d '{"user_id": 1, "movie_id": 1193}'
+curl 'localhost:8000/recommend/1?n=5'
+python -m serving.replay --n 2000     # clean batch through the API: latency, errors, fallback rate
+```
+The API reads `data/` (created by the split step) and writes `data/request_log.sqlite`. If it started before the model
+was registered, run `docker compose restart api`. Details: `docs/api_contract.md`.
 
 ### Stop and restart
 ```bash

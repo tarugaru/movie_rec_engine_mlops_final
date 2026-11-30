@@ -46,6 +46,13 @@ def _connect(db_path) -> sqlite3.Connection:
 def init_db(db_path=DEFAULT_DB_PATH) -> None:
     with closing(_connect(db_path)) as conn, conn:
         conn.executescript(SCHEMA)
+    # The API container runs as root and the log sits in the host-mounted data/ folder. SQLite creates the file 0644
+    # (a umask cannot widen that), which would stop the host user and the Airflow containers from backfilling
+    # true_rating. SQLite gives the -wal/-shm files the same mode as the main file.
+    try:
+        os.chmod(db_path, 0o666)
+    except OSError:
+        pass  # not our file (e.g. read-only mount): leave it alone
 
 
 def log_request(*, request_id: str, endpoint: str, user_id: int, movie_id: Optional[int], inputs: dict,

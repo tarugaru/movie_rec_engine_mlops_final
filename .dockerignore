@@ -1,0 +1,16 @@
+# Applies to the API image, which is built from the repo root. Airflow and MLflow build from their own folders.
+.git
+.env
+data
+artifacts
+logs
+mlruns
+mlartifacts
+notebooks
+docs
+tests
+monitoring
+src
+dags
+**/__pycache__
+.pytest_cache

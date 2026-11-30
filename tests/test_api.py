@@ -125,3 +125,9 @@ def test_log_schema_columns(db_path):
     cols = [r[1] for r in sqlite3.connect(db_path).execute("PRAGMA table_info(request_log)")]
     assert cols == ["id", "request_id", "timestamp", "endpoint", "user_id", "movie_id", "inputs_json", "prediction",
                     "output_json", "model_version", "fallback", "fallback_reason", "true_rating"]
+
+
+def test_request_log_file_is_writable_by_other_users(tmp_path):
+    db = tmp_path / "shared.sqlite"
+    request_log.init_db(db)
+    assert db.stat().st_mode & 0o666 == 0o666
