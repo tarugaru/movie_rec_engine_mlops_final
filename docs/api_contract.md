@@ -6,6 +6,21 @@ the Nov 13 lock.
 
 Run locally: `uvicorn serving.app:create_app --factory --reload`. Interactive docs are at `/docs`.
 
+The API serves `artifacts/lgbm.txt` (written by `python src/train.py`) with the train-only statistics from
+`data/processed/train.csv` (hash-checked against the manifest; the test file is never read). If the model file is
+missing it starts with the stub and `/health` reports `model_loaded: false`. Week 3 replaces the local file with
+`models:/movie-rating@production`.
+
+There are two predictors behind the same API (`serving/app_types.py` defines the interface):
+
+| | Module | Model | How it is loaded |
+|---|---|---|---|
+| LightGBM (Week 2) | `serving/predictor.py` | `artifacts/lgbm.txt` | `create_app()` with no argument, local file only |
+| Matrix factorization (Week 3) | `serving/mf_predictor.py` | `mf.pt`, the model selected in `configs/best.json` | the container (`serving/main.py`), from the registry, see "Model loading" |
+
+Only LightGBM uses `overrides` to compute a prediction. Matrix factorization uses the IDs alone, so with it `overrides`
+change what is logged and monitored, not the predicted rating (see the request log section).
+
 ## Endpoints
 
 | Method | Path | Purpose |
@@ -72,21 +87,36 @@ Response:
 }
 ```
 
-`strategy` says how the list was built. The server picks it with `RECOMMEND_STRATEGY`:
+`strategy` says how the list was built. Today a known user gets `popular_rerank`: the 300 most popular movies they have
+not rated, re-ranked by the model, best first. **TO CONFIRM (Member 1):** the train.py notes show neither model beats
+most-popular on NDCG@10 (0.0319 MF and 0.0451 LightGBM re-rank, against 0.0585 popular). The field lets the
+implementation switch between pure model ranking, re-ranking popular movies, or popularity alone without changing the
+contract.
+
+LightGBM always uses `popular_rerank`. The MF predictor reads `RECOMMEND_STRATEGY`:
 
 | Value | Meaning |
 |---|---|
 | `popular_rerank` (default) | the 300 most popular movies the user has not rated, re-ranked by the MF predicted rating |
 | `mf_rank` | every movie the user has not rated, ranked by MF score |
-| `popular` | most popular unrated movies, in popularity order (MF score shown). Also what a user the model has never seen gets, with `fallback: true` |
+| `popular` | most popular unrated movies, in popularity order (MF score shown) |
 
-Movies the user already rated (train + val) are never recommended. **TO CONFIRM (Member 1):** the default is a
-judgment call. Neither model beats most-popular on NDCG@10 (test: MF 0.0247, LightGBM re-rank 0.0455, popular
-0.0569), and nobody has yet measured MF re-ranking the top 300. Switching is one environment variable, no contract change.
+Test NDCG@10 for reference: MF 0.0247, LightGBM re-rank 0.0455, most popular 0.0569. Nobody has yet measured MF
+re-ranking the top 300, so the MF default is a judgment call. **TO CONFIRM (Member 1).**
 
 ### Fallback
 
-Unknown user or movie IDs are valid input, not errors. They get the model's global mean (about 3.60) with `fallback: true`.
+Unknown user or movie IDs are valid input, not errors. "Unknown" means not in the ratings the model was fit on. `/predict`
+returns the global mean of those ratings (about 3.617) with `fallback: true` and does not call the model. Overrides
+sent with an unknown ID are logged but do not change the answer.
+
+`/recommend` for an unknown user returns the most popular movies (`strategy: "popular"`, `fallback: true`, reason
+`unknown_user`). Each item's `predicted_rating` there is the movie's mean train rating, not the global mean, so the
+list is not a column of identical numbers.
+
+The fallback value is the global mean of the ratings the serving model was fit on: about 3.617 for LightGBM (train)
+and about 3.60 for MF (train + val). For MF a movie that exists in movies.dat but was never rated in train or val is
+`unknown_movie`.
 
 | `fallback_reason` | Meaning |
 |---|---|
@@ -94,9 +124,6 @@ Unknown user or movie IDs are valid input, not errors. They get the model's glob
 | `unknown_movie` | movie_id not in training |
 | `unknown_user_and_movie` | both unseen |
 | `model_unavailable` | no model could be loaded, so the stub is serving (`/health` shows `model_loaded: false`) |
-
-"Unknown" means not in the shipped model's training data (train + val). A movie that exists in movies.dat but was never
-rated in train or val is `unknown_movie`. The fallback value is the model's global mean (about 3.60, train + val).
 
 ### Validation errors (HTTP 422)
 
@@ -140,7 +167,7 @@ successful `/predict` or `/recommend` call.
 | `endpoint` | TEXT | `predict` or `recommend` |
 | `user_id` | INTEGER | |
 | `movie_id` | INTEGER | NULL for recommend |
-| `inputs_json` | TEXT | flat JSON of the features the model saw (see below) |
+| `inputs_json` | TEXT | features the model saw: looked-up values with overrides applied |
 | `prediction` | REAL | predicted rating (predict); NULL for recommend |
 | `output_json` | TEXT | recommend: the returned list; NULL for predict |
 | `model_version` | TEXT | |
@@ -151,23 +178,21 @@ successful `/predict` or `/recommend` call.
 `inputs_json` for `/predict` uses the monitoring column names (`monitoring/schema.py`): `user_id`, `movie_id`,
 `gender`, `age`, `occupation`, `movie_year`, `user_mean_rating`, `user_rating_count`, `item_mean_rating`,
 `item_rating_count`, and the 18 genre flags `g_<Genre>` (0/1). Looked-up values come first and `overrides` replace
-them, so an injected value is what gets logged. Rating means are shrunk toward the train mean with the same `damp` as
-training, and the stats come from train only, exactly as in `monitoring/data_io.build_feature_frame`. For an unseen
-user or movie: mean = train mean, count = 0, and the demographic or year/genre fields are absent. For `/recommend` it is
-`{"user_id", "n"}`.
+them, so an injected value is what gets logged. For an unseen user or movie: mean = train mean, count = 0, and the
+demographic or year/genre fields are absent. For `/recommend` it is `{"user_id", "n"}` (plus `n_candidates` for LightGBM).
 
-The shipped model is matrix factorization, which only uses the IDs. `overrides` therefore change what is logged and
-monitored, not the predicted rating. Demographic or range drift shows up as input drift but not as prediction drift.
-
-Unseen-ID rate for monitoring: `AVG(fallback_reason LIKE 'unknown_%')`.
+Unseen-ID rate for monitoring: `AVG(COALESCE(fallback_reason LIKE 'unknown_%', 0))`. The `COALESCE` matters:
+`fallback_reason` is NULL on non-fallback rows, `NULL LIKE ...` is NULL, and `AVG` skips NULLs, so the bare form
+returns 1.0 whenever any row is a fallback.
 
 Rejected requests (422) are not logged. Count them from the API's HTTP logs if the schema-change scenario needs it.
 **TO CONFIRM (Member 4):** do you need 422s in the table?
 
 ## Model loading
 
-`MODEL_URI` (default `models:/movie-rating@production`) is read from the MLflow registry at `MLFLOW_TRACKING_URI`
-once at startup. What the registering side (Member 2) must provide:
+The container (`serving/main.py`) loads `MODEL_URI` (default `models:/movie-rating@production`) from the MLflow
+registry at `MLFLOW_TRACKING_URI` once at startup, using the MF predictor. What the registering side (Member 2)
+must provide:
 
 - registered model `movie-rating` with alias `production`;
 - the model version's artifacts contain `mf.pt` exactly as written by `src/final_train.py`, at any depth (a plain
@@ -178,3 +203,5 @@ once at startup. What the registering side (Member 2) must provide:
 `MODEL_SOURCE`: `auto` (default) tries the registry, then a local `artifacts/final/mf.pt` (`model_version: "local"`),
 then the stub. `registry` and `local` use only that source. The startup log says which one was used, and `/health`
 shows `model_loaded` and `model_version`. A registry change needs `docker compose restart api`.
+
+The LightGBM predictor is not registry-aware yet: it only loads `artifacts/lgbm.txt`.

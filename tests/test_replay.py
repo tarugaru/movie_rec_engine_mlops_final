@@ -4,12 +4,12 @@ import sqlite3
 from fastapi.testclient import TestClient
 
 from serving import replay
-from serving.app import create_app
+from serving.app import StubPredictor, create_app
 
 
 def test_replay_counts_latency_errors_and_backfills(tmp_path, monkeypatch):
     db = tmp_path / "log.sqlite"
-    app = create_app(log_db_path=db)  # stub model: every answer is the global-mean fallback
+    app = create_app(StubPredictor(), log_db_path=db)  # stub model: every answer is the global-mean fallback
     monkeypatch.setattr(replay.httpx, "Client", lambda timeout=None: TestClient(app))
     payloads = [{"user_id": 1, "movie_id": 10}, {"user_id": 2, "movie_id": 20},
                 {"user_id": 3, "movie_id": 30, "overrides": {"age": 200}}]       # last one is a 422

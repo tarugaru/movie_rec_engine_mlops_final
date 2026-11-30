@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from serving import request_log
-from serving.app import create_app
+from serving.app import StubPredictor, create_app
 from serving.schemas import AGE_CODES, GENRES
 
 
@@ -16,7 +16,7 @@ def db_path(tmp_path):
 
 @pytest.fixture
 def client(db_path):
-    return TestClient(create_app(log_db_path=db_path))
+    return TestClient(create_app(StubPredictor(), log_db_path=db_path))
 
 
 def rows(db_path):
