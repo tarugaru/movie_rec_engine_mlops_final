@@ -125,3 +125,14 @@ def test_threshold_hint_ignores_month_to_month():
         {"comparison": "month_to_month", "detail": "a->b", "feature": "occupation", "psi": 2.4, "n_ref": 1, "n_cur": 1}])
     hint = nf.summarize(df)["threshold_hint"]
     assert hint["largest_natural_psi_split_half_and_pairs"] == 0.11 and hint["alert"] == 0.2
+
+
+def test_default_feature_frame_uses_raw_means_like_the_api_vocabulary():
+    """serving/predictor.py logs RAW means in inputs_json and shrinks them internally, so monitoring frames
+    (and the /predict overrides built from them) must be raw too, or the model would shrink them twice."""
+    users, movies, ratings = make_raw(n_users=50, per_user=40, seed=3)
+    train, _, test = per_user_split(ratings)
+    frame = data_io.build_feature_frame(test, train, users, movies)          # default damp
+    uid = int(frame.user_id.iloc[0])
+    rows = train[train.user_id == uid]
+    assert frame.loc[frame.user_id == uid, "user_mean_rating"].iloc[0] == pytest.approx(rows.rating.mean())
