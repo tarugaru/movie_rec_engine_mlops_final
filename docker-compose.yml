@@ -12,6 +12,9 @@ x-airflow-common: &airflow-common
     - ./dags:/opt/airflow/dags
     - ./src:/opt/airflow/src
     - ./data:/opt/airflow/data
+    - ./configs:/opt/airflow/configs
+    - ./artifacts:/opt/airflow/artifacts
+    - ./ml-1m:/opt/airflow/ml-1m
     - ./logs:/opt/airflow/logs
     - ./plugins:/opt/airflow/plugins
   depends_on:
