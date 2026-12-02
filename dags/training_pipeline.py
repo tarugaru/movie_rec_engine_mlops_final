@@ -78,4 +78,48 @@ with DAG(
         execution_timeout=timedelta(hours=3),
     )
 
-    ingest >> split >> features >> train >> tune
+    # 6. REGISTER: movie-rating v1.0.0 (alias production) from the frozen, test-evaluated mf.pt.
+    #    Idempotent: skips if this exact file is already registered under this semver.
+    register = BashOperator(
+        task_id="register",
+        bash_command=(
+            "set -e; cd " + ROOT + "; export GIT_PYTHON_REFRESH=quiet; "
+            + PY + " src/register_model.py --expected-sha256 "
+            "9ffd378f274f3ae65ce682ec72d6786e6c668a71689ace9ce96b083c3c3ea687 --semver v1.0.0"
+        ),
+    )
+
+    # 7. EVALUATE: the single test evaluation is already done (artifacts/test_metrics.json).
+    #    Verify the test file hash against the evaluation record, then log the existing metrics to MLflow.
+    #    Never runs evaluate_test.py and never parses test.csv rows.
+    evaluate = BashOperator(
+        task_id="evaluate",
+        bash_command=(
+            "set -e; cd " + ROOT + "; export GIT_PYTHON_REFRESH=quiet; " + PY + " - <<'EOF'\n"
+            "import hashlib, json, os\n"
+            "import mlflow\n"
+            "man = json.load(open('data/split_manifest.json'))\n"
+            "tm = json.load(open('artifacts/test_metrics.json'))\n"
+            "h = hashlib.sha256()\n"
+            "with open(man['files']['test']['path'], 'rb') as f:\n"
+            "    for c in iter(lambda: f.read(1 << 20), b''):\n"
+            "        h.update(c)\n"
+            "assert h.hexdigest() == man['files']['test']['sha256'] == tm['test_sha256'], 'test file hash mismatch'\n"
+            "print('test file hash matches the manifest and the evaluation record')\n"
+            "mlflow.set_tracking_uri(os.environ.get('MLFLOW_TRACKING_URI', 'http://mlflow:5000'))\n"
+            "mlflow.set_experiment('movie-rating-evaluation')\n"
+            "with mlflow.start_run(run_name='test-evaluation-record'):\n"
+            "    mlflow.set_tag('note', 'single test evaluation recorded 2026-11-23; not re-run')\n"
+            "    mlflow.log_param('test_sha256', tm['test_sha256'])\n"
+            "    mlflow.log_param('config_sha256', tm['config_sha256'])\n"
+            "    for model, m in tm['rating'].items():\n"
+            "        key = model.replace(' ', '_').replace('(', '').replace(')', '').replace('+', 'plus')\n"
+            "        mlflow.log_metric('test_rmse_' + key, m['rmse'])\n"
+            "        mlflow.log_metric('test_mae_' + key, m['mae'])\n"
+            "    mlflow.log_artifact('artifacts/test_metrics.json')\n"
+            "print('logged test metrics to MLflow')\n"
+            "EOF"
+        ),
+    )
+
+    ingest >> split >> features >> train >> tune >> register >> evaluate
