@@ -16,11 +16,13 @@ import hashlib
 import json
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 import optuna
 
 import train as T  # imports torch before lightgbm (required, see train.py)
 import metrics
+import mlflow_trials
 
 LGB_SEARCH_LR = 0.1      # fast learning rate while searching; the final config is refit at LGB_FINAL_LR
 LGB_FINAL_LR = 0.05
@@ -42,16 +44,17 @@ def tune_mf(train, val, trials, seed, storage):
             if trial.should_prune():
                 raise optuna.TrialPruned()
 
-        *_, info = T.train_mf(train, val, epochs=MF_MAX_EPOCHS, patience=3, log=lambda *_: None, on_epoch=prune,
-                              **params)
+        model, uidx, midx, info = T.train_mf(train, val, epochs=MF_MAX_EPOCHS, patience=3, log=lambda *_: None,
+                                             on_epoch=prune, **params)
         trial.set_user_attr("epochs_run", info["epochs_run"])
         trial.set_user_attr("best_epoch", info["best_epoch"])
+        mlflow_trials.log_mf_trial(trial, params, info, model, uidx, midx, train, val)
         return info["best_val_rmse"]
 
     study = optuna.create_study(study_name="mf", storage=storage, load_if_exists=True, direction="minimize",
                                 sampler=optuna.samplers.TPESampler(seed=seed),
                                 pruner=optuna.pruners.MedianPruner(n_startup_trials=5, n_warmup_steps=3))
-    study.optimize(objective, n_trials=trials)
+    study.optimize(objective, n_trials=trials, callbacks=[mlflow_trials.log_pruned])
     return study
 
 
@@ -70,7 +73,9 @@ def tune_lgbm(train, val, users, movies, trials, seed, storage):
         booster, pred, info = T.train_lgbm(train, val, None, None, params=params, rounds=LGB_SEARCH_ROUNDS,
                                            mats=mats, log=lambda *_: None)
         trial.set_user_attr("best_iteration", info["best_iteration"])
-        return metrics.rmse(val.rating, pred)
+        rmse = metrics.rmse(val.rating, pred)
+        mlflow_trials.log_lgbm_trial(trial, params, info, booster, rmse, train, val, users, movies)
+        return rmse
 
     study = optuna.create_study(study_name="lgbm", storage=storage, load_if_exists=True, direction="minimize",
                                 sampler=optuna.samplers.TPESampler(seed=seed))
@@ -112,12 +117,16 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--damp-sweep", action="store_true")
     ap.add_argument("--freeze", action="store_true")
+    ap.add_argument("--mlflow", action="store_true", help="log every trial to MLflow")
+    ap.add_argument("--out-config", default=str(T.ROOT / "configs" / "best.json"))
+    ap.add_argument("--study-dir", default=str(T.ROOT / "artifacts" / "tuning"))
     a = ap.parse_args()
 
     optuna.logging.set_verbosity(optuna.logging.INFO)
-    tdir = T.ROOT / "artifacts" / "tuning"
+    mlflow_trials.ENABLED = a.mlflow
+    tdir = Path(a.study_dir)
     tdir.mkdir(parents=True, exist_ok=True)
-    cfg_path = T.ROOT / "configs" / "best.json"
+    cfg_path = Path(a.out_config)
     cfg_path.parent.mkdir(exist_ok=True)
     cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
     storage = f"sqlite:///{tdir / 'study.db'}"
