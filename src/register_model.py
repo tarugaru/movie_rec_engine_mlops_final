@@ -47,6 +47,15 @@ def main():
     mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", "http://mlflow:5000"))
     mlflow.set_experiment("movie-rating-registry")
     client = MlflowClient()
+    try:
+        existing = client.search_model_versions(f"name='{NAME}'")
+    except Exception:
+        existing = []
+    for v in existing:
+        if v.tags.get("mf_sha256") == actual and v.tags.get("semver") == a.semver:
+            client.set_registered_model_alias(NAME, a.alias, v.version)
+            print(f"{NAME} {a.semver} already registered as version {v.version}; alias {a.alias} set, nothing new created")
+            return
 
     with mlflow.start_run(run_name=f"register-{a.semver}") as run:
         mlflow.set_tags({"semver": a.semver, "selected_model": manifest["selected_model"]})
