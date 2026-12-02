@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from airflow import DAG
 from airflow.operators.bash import BashOperator
@@ -12,6 +12,7 @@ with DAG(
     start_date=datetime(2026, 1, 1),
     schedule=None,
     catchup=False,
+    max_active_runs=1,
     tags=["training"],
 ) as dag:
 
@@ -63,4 +64,18 @@ with DAG(
         ),
     )
 
-    ingest >> split >> features >> train
+    # 5. TUNE: Optuna over MF and LightGBM, every trial logged to MLflow.
+    #    Writes to a per-run folder, so the frozen configs/best.json is never overwritten.
+    tune = BashOperator(
+        task_id="tune",
+        bash_command=(
+            "set -e; mkdir -p " + RUN_DIR + "/tuning; cd " + ROOT + "; "
+            "export GIT_PYTHON_REFRESH=quiet; "
+            + PY + " src/tune.py --model both --trials {{ params.tune_trials }} --mlflow "
+            "--out-config " + RUN_DIR + "/best_run.json --study-dir " + RUN_DIR + "/tuning"
+        ),
+        params={"tune_trials": 25},
+        execution_timeout=timedelta(hours=3),
+    )
+
+    ingest >> split >> features >> train >> tune
