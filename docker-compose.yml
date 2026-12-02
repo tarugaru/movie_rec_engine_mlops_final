@@ -8,6 +8,7 @@ x-airflow-common: &airflow-common
     AIRFLOW__CORE__LOAD_EXAMPLES: "False"
     PYTHONPATH: /opt/airflow/src
     MLFLOW_TRACKING_URI: http://mlflow:5000
+    GIT_PYTHON_REFRESH: quiet
   volumes:
     - ./dags:/opt/airflow/dags
     - ./src:/opt/airflow/src
@@ -50,6 +51,8 @@ services:
     depends_on:
       airflow-init:
         condition: service_completed_successfully
+      mlflow:
+        condition: service_healthy
 
   airflow-scheduler:
     <<: *airflow-common
@@ -57,6 +60,8 @@ services:
     depends_on:
       airflow-init:
         condition: service_completed_successfully
+      mlflow:
+        condition: service_healthy
   mlflow:
     build: ./docker/mlflow
     env_file: .env
@@ -73,6 +78,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:5000/health', timeout=4).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   api:
     build:
@@ -90,7 +101,7 @@ services:
       - ./artifacts:/app/artifacts:ro      # local mf.pt fallback
     depends_on:
       mlflow:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   postgres-data:
