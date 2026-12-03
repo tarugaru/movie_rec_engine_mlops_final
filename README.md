@@ -70,6 +70,18 @@ docker compose up -d    # start again
 ```
 Do not use `docker compose down -v` unless you want to wipe the databases.
 
+### Monitoring
+Needs the API serving a model (`curl localhost:8000/health` shows `model_loaded: true`).
+
+- **Dashboard:** http://localhost:8001 (the `evidently-ui` service, reading `monitoring/workspace`).
+- **Scheduled check:** in Airflow, unpause `monitoring_pipeline` and trigger it. Tasks: `wait_for_api`,
+  `build_reference` (first run only; saves the reference to `data/monitoring/`), `backfill_labels`, `check`.
+  `check` turns red when an alert fires; its log lists the signals. Window: trigger with `{"window_hours": 1}` to change.
+- **Drift scenarios with evidence:** on the host, `python -m monitoring.run_scenarios --reset` writes
+  `docs/evidence/summary.md`.
+- **Without the API:** `python -m monitoring.offline_demo --reset`.
+Design, thresholds and results: `docs/monitoring_plan.md`.
+
 ### Troubleshooting
 - Port 5000 busy on a Mac: AirPlay Receiver may be using it. Turn it off
   in System Settings, or change the MLflow port mapping in `docker-compose.yml`.

@@ -30,3 +30,5 @@ artifacts/final/*.txt
 monitoring/workspace/
 
 artifacts/runs/
+
+docs/evidence/html/

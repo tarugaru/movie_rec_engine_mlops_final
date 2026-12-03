@@ -41,7 +41,9 @@ PROJECT_NAME = "Movie Recommender Monitoring" # for evidently workspace.
 OPTIONAL_COLS = {PREDICTION_COL, TARGET_COL, "timestamp", "fallback", "fallback_reason", "request_id", "id",
                  "endpoint", "model_version"}
 REQUIRED_COLS = ID_COLS + FEATURE_COLS
-
+# Features that describe the USER. With few distinct users in a batch their PSI is mostly "who happened to be active"
+# (see docs/noise_floor_summary.json), so run_monitoring(min_users=...) can skip them for small batches.
+USER_LEVEL_COLS = ["gender", "age", "occupation", "user_mean_rating", "user_rating_count"]
 
 @dataclass
 class Alert:
@@ -170,8 +172,11 @@ def _add_panels(project) -> None:
                               values=[mean("alerts_fired", "alerts")]))
     d.add_panel(counter_panel(title="Rows in latest batch", size="half", aggregation="last",
                               values=[PanelMetric(legend="rows", metric=M + "RowCount", metric_labels={})]))
+    # Evidently's palette repeats after 6 series, so plot 6: ndcg_drop is never computed here and range_violation is
+    # caught first by the API's 422 (shown as http_422).
+    shown = [s for s in T.ALERT_SIGNALS if s not in (T.NDCG_DROP, T.RANGE_VIOLATION)]
     d.add_panel(bar_plot_panel(title="Which alerts fired (1 = fired)", size="full", stacked=True,
-                               values=[mean(f"alert_{sig}", sig) for sig in T.ALERT_SIGNALS]))
+                               values=[mean(f"alert_{sig}", sig) for sig in shown]))
     d.add_panel(line_plot_panel(title="Share of drifted features (PSI >= alert level)", size="half",
                                 values=[PanelMetric(legend="share drifted", metric=M + "DriftedColumnsCount",
                                                     metric_labels={"value_type": "share"})]))
@@ -272,7 +277,8 @@ def run_monitoring(reference: pd.DataFrame, current: pd.DataFrame, *, label: str
                    thresholds: T.Thresholds = T.Thresholds(), baseline: Optional[dict] = None,
                    known_users=None, known_movies=None, ndcg10: Optional[float] = None,
                    report_path: Optional[str] = None, workspace: Optional[str] = None,
-                   timestamp: Optional[datetime] = None) -> MonitoringResult:
+                   timestamp: Optional[datetime] = None, http_422_rate: Optional[float] = None,
+                   min_users: Optional[int] = None) -> MonitoringResult:
     """Compare `current` against the clean `reference` and return every alert that fired.
 
     reference / current  frames with the feature columns (schema.py) and, optionally, prediction / true_rating.
@@ -281,6 +287,11 @@ def run_monitoring(reference: pd.DataFrame, current: pd.DataFrame, *, label: str
     report_path          if given, the Evidently drift report is saved there as HTML (RMSE report beside it).
     workspace            if given, a path to an Evidently workspace; the run is logged there for the dashboard.
     timestamp            when the batch happened (dashboard x-axis); defaults to now.
+    http_422_rate        share of requests the API rejected (HTTP 422), from the replay; rejected requests are not
+                         logged, so this is the only way they reach the monitor.
+                         min_users            if given and the batch has fewer distinct user_ids, user-level features are left out of the
+                         drift calculation (a "watch" notice says so). Off by default; the scheduled job uses 300.
+                         
     """
     _check_version()
     th = thresholds
@@ -298,6 +309,12 @@ def run_monitoring(reference: pd.DataFrame, current: pd.DataFrame, *, label: str
         add(T.RANGE_VIOLATION, "alert", f"values outside allowed range/set: {bad_ranges}", float(sum(bad_ranges.values())))
     res.metrics["range_violations"] = bad_ranges
 
+    if http_422_rate is not None:
+        res.metrics["http_422_rate"] = http_422_rate
+        if http_422_rate > th.http_422_rate:
+            add(T.HTTP_422, "alert", f"{http_422_rate:.1%} of requests rejected by API validation (HTTP 422)",
+                http_422_rate)
+
     # 2. unseen-ID rate
     rate = _unseen_rate(current, known_users, known_movies)
     if rate is not None:
@@ -310,6 +327,12 @@ def run_monitoring(reference: pd.DataFrame, current: pd.DataFrame, *, label: str
         add("insufficient_rows", "watch", f"only {len(current)} rows (< {th.min_rows}); drift not evaluated")
     else:
         numeric, cat = _drift_columns(reference, current)
+        if min_users and "user_id" in current.columns and current["user_id"].nunique() < min_users:
+            skipped = [c for c in USER_LEVEL_COLS if c in numeric + cat]
+            numeric = [c for c in numeric if c not in skipped]
+            cat = [c for c in cat if c not in skipped]
+            add("user_drift_skipped", "watch",
+                f"only {current['user_id'].nunique()} distinct users (< {min_users}); user-level drift not evaluated: {skipped}")
         drift_snap, res.psi = _evidently_drift_snapshot(reference, current, numeric, cat, th.psi_alert,
                                                             timestamp=timestamp, label=label)
         feat = {c: v for c, v in res.psi.items() if c != PREDICTION_COL}
