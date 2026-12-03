@@ -56,9 +56,9 @@ Reading the results:
 - The 95th percentile (0.099) is consistent with the "up to about 0.1 month to month" in the EDA.
 - train → test reaches 0.115 on item_rating_count, which is why the Evidently reference is a half of the
   test file rather than the training data.
-- Monitored `user_mean_rating` and `item_mean_rating` are raw means, the same vocabulary as the API's `overrides`
-  and the request log. The predictor applies the training shrinkage (pseudo-count 5) internally, so the monitoring
-  frames and the logged inputs describe the same quantity.
+- Monitored `user_mean_rating` and `item_mean_rating` are shrunk with the training pseudo-count (5, read from
+  `configs/best.json`), exactly as the served MF predictor writes them to the request log. A parity test
+  (`tests/test_monitoring_parity.py`) enforces that the monitoring frame and the logged features agree.
 - Decision: keep the alert at 0.2 (1.7x above the largest split_half/split_pairs value). Batches with few
   distinct users can false-alarm on user-level features, so the monitoring DAG should skip user-level drift
   checks below about 300 distinct users (planned for Week 3).

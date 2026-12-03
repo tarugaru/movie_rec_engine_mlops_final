@@ -71,11 +71,11 @@ def build_feature_frame(ratings: pd.DataFrame, train: pd.DataFrame, users: pd.Da
 
     `ratings` is the rows to describe (e.g. test); `train` supplies the user/item rating statistics.
     Users/movies absent from train get the global mean and a count of 0 (same idea as the API fallback).
-    Means are RAW (damp=0) by default: that is the vocabulary of the API's `overrides` and of the request log
-    (`serve_features` in serving/predictor.py); the predictor applies the DAMP shrinkage itself. Pass damp > 0 only to
-    reproduce the shrunk means of src/train.py: (sum + damp * mu) / (n + damp).
+    Means are SHRUNK by default, (sum + damp * mu) / (n + damp) with damp from configs/best.json: that is exactly what
+    the served MF predictor (serving/mf_predictor.py) writes to the request log, which is what gets monitored.
+    tests/test_monitoring_parity.py enforces the match. Pass damp=0 for raw means.
     """
-    damp = 0.0 if damp is None else damp
+    damp = load_damp() if damp is None else damp
     mu = float(train.rating.mean())
 
     u = train.groupby("user_id").rating.agg(user_mean_rating="mean", user_rating_count="count").reset_index()
