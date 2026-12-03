@@ -1,7 +1,7 @@
 {
   "month_to_month": {
     "max_psi": 0.3155,
-    "p95_psi": 0.0987,
+    "p95_psi": 0.1049,
     "worst_feature": "occupation",
     "worst_detail": "2000-09->2000-10",
     "n_values": 216
@@ -15,7 +15,7 @@
   },
   "split_pairs": {
     "max_psi": 0.1153,
-    "p95_psi": 0.0524,
+    "p95_psi": 0.0523,
     "worst_feature": "item_rating_count",
     "worst_detail": "train->test",
     "n_values": 54

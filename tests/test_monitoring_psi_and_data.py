@@ -125,3 +125,12 @@ def test_threshold_hint_ignores_month_to_month():
         {"comparison": "month_to_month", "detail": "a->b", "feature": "occupation", "psi": 2.4, "n_ref": 1, "n_cur": 1}])
     hint = nf.summarize(df)["threshold_hint"]
     assert hint["largest_natural_psi_split_half_and_pairs"] == 0.11 and hint["alert"] == 0.2
+
+
+def test_default_feature_frame_uses_the_configured_shrinkage():
+    """The default must equal an explicit damp=load_damp(): the served MF predictor logs shrunk means."""
+    users, movies, ratings = make_raw(n_users=50, per_user=40, seed=3)
+    train, _, test = per_user_split(ratings)
+    default = data_io.build_feature_frame(test, train, users, movies)
+    explicit = data_io.build_feature_frame(test, train, users, movies, damp=data_io.load_damp())
+    pd.testing.assert_frame_equal(default, explicit)

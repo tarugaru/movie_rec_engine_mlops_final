@@ -71,9 +71,10 @@ def build_feature_frame(ratings: pd.DataFrame, train: pd.DataFrame, users: pd.Da
 
     `ratings` is the rows to describe (e.g. test); `train` supplies the user/item rating statistics.
     Users/movies absent from train get the global mean and a count of 0 (same idea as the API fallback).
-    Means are shrunk toward the global mean exactly as in src/train.py: (sum + damp * mu) / (n + damp).
+    Means are SHRUNK by default, (sum + damp * mu) / (n + damp) with damp from configs/best.json: that is exactly what
+    the served MF predictor (serving/mf_predictor.py) writes to the request log, which is what gets monitored.
+    tests/test_monitoring_parity.py enforces the match. Pass damp=0 for raw means.
     """
-    
     damp = load_damp() if damp is None else damp
     mu = float(train.rating.mean())
 
@@ -91,9 +92,10 @@ def build_feature_frame(ratings: pd.DataFrame, train: pd.DataFrame, users: pd.Da
     df = df.rename(columns={"rating": TARGET_COL})
     # train.py shrinks label-derived means toward the global mean. mean * count recovers the sum, and unseen ids
     # (count 0) come out as exactly mu. this matches the API fallback behavior.
-    for prefix in ("user", "item"):
-        n, m = df[f"{prefix}_rating_count"], df[f"{prefix}_mean_rating"]
-        df[f"{prefix}_mean_rating"] = (m * n + damp * mu) / (n + damp)
+    if damp > 0:  # with damp == 0 an unseen id (n == 0) would divide 0 by 0; raw means need no conversion
+        for prefix in ("user", "item"):
+            n, m = df[f"{prefix}_rating_count"], df[f"{prefix}_mean_rating"]
+            df[f"{prefix}_mean_rating"] = (m * n + damp * mu) / (n + damp)
     df[TARGET_COL] = df[TARGET_COL].astype(float)
     for c in ("age", "occupation", "movie_year"):
         df[c] = df[c].astype(int)

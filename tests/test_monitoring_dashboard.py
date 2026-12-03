@@ -52,7 +52,7 @@ def test_reopening_the_workspace_reuses_the_project(logged):
 def test_dashboard_has_the_expected_panels(logged):
     _, project = _project(logged)
     titles = [p.title for p in project.dashboard.model().panels]
-    for expected in ("Total Alerts Fired (all batches shown)", "Which alerts fired (1 = fired)", "Prediction drift (PSI)",
+    for expected in ("Total alerts fired (all batches shown)", "Which alerts fired (1 = fired)", "Prediction drift (PSI)",
                      "RMSE (once labels are backfilled)", "Unseen-ID rate", "PSI: user features"):
         assert expected in titles
 

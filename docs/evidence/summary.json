@@ -1,0 +1,413 @@
+{
+  "health": {
+    "status": "ok",
+    "model_loaded": true,
+    "model_version": "v1.0.0"
+  },
+  "baseline": {
+    "rmse": 0.8824142462245269
+  },
+  "records": [
+    {
+      "name": "clean",
+      "n_sent": 2000,
+      "http_200": 2000,
+      "http_422": 0,
+      "other": {},
+      "mode": "served",
+      "fired": [],
+      "alerts": [],
+      "top_psi": {
+        "user_rating_count": 0.016,
+        "user_mean_rating": 0.016,
+        "occupation": 0.015
+      },
+      "prediction_psi": 0.016065666266944563,
+      "rmse": 0.8570352801460392,
+      "rmse_rel_change": -0.028760829947015704,
+      "unseen_id_rate": 0.0005,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "demographic_drift",
+      "n_sent": 2000,
+      "http_200": 2000,
+      "http_422": 0,
+      "other": {},
+      "mode": "served",
+      "fired": [
+        "data_drift"
+      ],
+      "alerts": [
+        "PSI >= 0.20 on: gender (0.65)"
+      ],
+      "top_psi": {
+        "gender": 0.646,
+        "age": 0.18,
+        "occupation": 0.072
+      },
+      "prediction_psi": 0.020963881506868974,
+      "rmse": 0.8999408821305986,
+      "rmse_rel_change": 0.01986214069079314,
+      "unseen_id_rate": 0.0005,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "genre_skew",
+      "n_sent": 2000,
+      "http_200": 2000,
+      "http_422": 0,
+      "other": {},
+      "mode": "served",
+      "fired": [
+        "data_drift"
+      ],
+      "alerts": [
+        "PSI >= 0.20 on: g_Sci-Fi (0.61), g_Horror (0.27)"
+      ],
+      "top_psi": {
+        "g_Sci-Fi": 0.613,
+        "g_Horror": 0.274,
+        "g_Drama": 0.169
+      },
+      "prediction_psi": 0.056482154191574555,
+      "rmse": 0.8806813197661228,
+      "rmse_rel_change": -0.0019638468733007334,
+      "unseen_id_rate": 0.0,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "clean",
+      "n_sent": 2000,
+      "http_200": 2000,
+      "http_422": 0,
+      "other": {},
+      "mode": "served",
+      "fired": [],
+      "alerts": [],
+      "top_psi": {
+        "user_rating_count": 0.016,
+        "user_mean_rating": 0.016,
+        "occupation": 0.015
+      },
+      "prediction_psi": 0.016065666266944563,
+      "rmse": 0.8570352801460392,
+      "rmse_rel_change": -0.028760829947015704,
+      "unseen_id_rate": 0.0005,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "concept_drift_flip_genre",
+      "n_sent": 2000,
+      "http_200": 2000,
+      "http_422": 0,
+      "other": {},
+      "mode": "served",
+      "fired": [
+        "rmse_rise"
+      ],
+      "alerts": [
+        "RMSE 1.315 is +49% vs baseline 0.882"
+      ],
+      "top_psi": {
+        "movie_year": 0.014,
+        "user_mean_rating": 0.012,
+        "user_rating_count": 0.011
+      },
+      "prediction_psi": 0.01889207388102233,
+      "rmse": 1.3153190913994977,
+      "rmse_rel_change": 0.4905914053713269,
+      "unseen_id_rate": 0.0,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "concept_drift_noise",
+      "n_sent": 2000,
+      "http_200": 2000,
+      "http_422": 0,
+      "other": {},
+      "mode": "served",
+      "fired": [
+        "rmse_rise"
+      ],
+      "alerts": [
+        "RMSE 1.185 is +34% vs baseline 0.882"
+      ],
+      "top_psi": {
+        "user_rating_count": 0.015,
+        "item_rating_count": 0.014,
+        "occupation": 0.013
+      },
+      "prediction_psi": 0.012893948205930523,
+      "rmse": 1.1846274509481873,
+      "rmse_rel_change": 0.3424845031873652,
+      "unseen_id_rate": 0.0005,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "clean",
+      "n_sent": 2000,
+      "http_200": 2000,
+      "http_422": 0,
+      "other": {},
+      "mode": "served",
+      "fired": [],
+      "alerts": [],
+      "top_psi": {
+        "user_rating_count": 0.016,
+        "user_mean_rating": 0.016,
+        "occupation": 0.015
+      },
+      "prediction_psi": 0.016065666266944563,
+      "rmse": 0.8570352801460392,
+      "rmse_rel_change": -0.028760829947015704,
+      "unseen_id_rate": 0.0005,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "unseen_ids",
+      "n_sent": 2000,
+      "http_200": 2000,
+      "http_422": 0,
+      "other": {},
+      "mode": "served",
+      "fired": [
+        "prediction_drift",
+        "unseen_id_rate"
+      ],
+      "alerts": [
+        "51.1% of requests use unseen ids (limit 10%)",
+        "prediction PSI 0.81 >= 0.2"
+      ],
+      "top_psi": {
+        "movie_year": 0.016,
+        "item_mean_rating": 0.014,
+        "user_rating_count": 0.014
+      },
+      "prediction_psi": 0.8134144519740172,
+      "rmse": 1.0095015462197174,
+      "rmse_rel_change": 0.1440222667969638,
+      "unseen_id_rate": 0.511,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": [
+        "prediction_drift"
+      ]
+    },
+    {
+      "name": "out_of_range",
+      "n_sent": 2000,
+      "http_200": 1400,
+      "http_422": 600,
+      "other": {},
+      "mode": "served",
+      "fired": [
+        "http_422"
+      ],
+      "alerts": [
+        "30.0% of requests rejected by API validation (HTTP 422)"
+      ],
+      "top_psi": {
+        "user_rating_count": 0.018,
+        "user_mean_rating": 0.018,
+        "item_rating_count": 0.016
+      },
+      "prediction_psi": 0.010726619393325552,
+      "rmse": 0.8721980445771967,
+      "rmse_rel_change": -0.01157755746922823,
+      "unseen_id_rate": 0.0,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "swapped_columns",
+      "n_sent": 2000,
+      "http_200": 2000,
+      "http_422": 0,
+      "other": {},
+      "mode": "served",
+      "fired": [
+        "data_drift"
+      ],
+      "alerts": [
+        "PSI >= 0.20 on: user_rating_count (0.42), item_rating_count (0.41)"
+      ],
+      "top_psi": {
+        "user_rating_count": 0.424,
+        "item_rating_count": 0.411,
+        "user_mean_rating": 0.018
+      },
+      "prediction_psi": 0.011627567928036119,
+      "rmse": 0.8844446865293499,
+      "rmse_rel_change": 0.0023010058070916327,
+      "unseen_id_rate": 0.001,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "schema_rename_column",
+      "n_sent": 2000,
+      "http_200": 0,
+      "http_422": 2000,
+      "other": {},
+      "mode": "sent",
+      "fired": [
+        "http_422",
+        "schema_mismatch"
+      ],
+      "alerts": [
+        "missing columns: ['movie_year']; unexpected columns: ['year']",
+        "100.0% of requests rejected by API validation (HTTP 422)"
+      ],
+      "top_psi": {
+        "user_mean_rating": 0.015,
+        "occupation": 0.013,
+        "user_rating_count": 0.009
+      },
+      "prediction_psi": null,
+      "rmse": null,
+      "rmse_rel_change": null,
+      "unseen_id_rate": null,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "schema_drop_column",
+      "n_sent": 2000,
+      "http_200": 0,
+      "http_422": 2000,
+      "other": {},
+      "mode": "sent",
+      "fired": [
+        "http_422",
+        "schema_mismatch"
+      ],
+      "alerts": [
+        "missing columns: ['movie_id']",
+        "100.0% of requests rejected by API validation (HTTP 422)"
+      ],
+      "top_psi": {
+        "user_mean_rating": 0.015,
+        "occupation": 0.013,
+        "user_rating_count": 0.009
+      },
+      "prediction_psi": null,
+      "rmse": null,
+      "rmse_rel_change": null,
+      "unseen_id_rate": null,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "schema_dtype_change",
+      "n_sent": 2000,
+      "http_200": 0,
+      "http_422": 2000,
+      "other": {},
+      "mode": "sent",
+      "fired": [
+        "http_422",
+        "schema_mismatch"
+      ],
+      "alerts": [
+        "age: dtype object (expected numeric)",
+        "100.0% of requests rejected by API validation (HTTP 422)"
+      ],
+      "top_psi": {
+        "user_mean_rating": 0.015,
+        "occupation": 0.013,
+        "user_rating_count": 0.009
+      },
+      "prediction_psi": null,
+      "rmse": null,
+      "rmse_rel_change": null,
+      "unseen_id_rate": null,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "schema_extra_column",
+      "n_sent": 2000,
+      "http_200": 0,
+      "http_422": 2000,
+      "other": {},
+      "mode": "sent",
+      "fired": [
+        "http_422",
+        "schema_mismatch"
+      ],
+      "alerts": [
+        "unexpected columns: ['device']",
+        "100.0% of requests rejected by API validation (HTTP 422)"
+      ],
+      "top_psi": {
+        "user_mean_rating": 0.015,
+        "occupation": 0.013,
+        "user_rating_count": 0.009
+      },
+      "prediction_psi": null,
+      "rmse": null,
+      "rmse_rel_change": null,
+      "unseen_id_rate": null,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    },
+    {
+      "name": "clean",
+      "n_sent": 2000,
+      "http_200": 2000,
+      "http_422": 0,
+      "other": {},
+      "mode": "served",
+      "fired": [],
+      "alerts": [],
+      "top_psi": {
+        "user_rating_count": 0.016,
+        "user_mean_rating": 0.016,
+        "occupation": 0.015
+      },
+      "prediction_psi": 0.016065666266944563,
+      "rmse": 0.8570352801460392,
+      "rmse_rel_change": -0.028760829947015704,
+      "unseen_id_rate": 0.0005,
+      "passed": true,
+      "missing": [],
+      "forbidden": [],
+      "also_fired": []
+    }
+  ]
+}

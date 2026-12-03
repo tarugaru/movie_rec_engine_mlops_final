@@ -18,6 +18,8 @@ x-airflow-common: &airflow-common
     - ./ml-1m:/opt/airflow/ml-1m
     - ./logs:/opt/airflow/logs
     - ./plugins:/opt/airflow/plugins
+    - ./monitoring:/opt/airflow/monitoring
+    - ./serving:/opt/airflow/serving
   depends_on:
     postgres:
       condition: service_healthy
@@ -102,6 +104,14 @@ services:
     depends_on:
       mlflow:
         condition: service_healthy
+  evidently-ui:
+    image: movie-rec-airflow:latest
+    command: >
+      bash -c "evidently ui --workspace /opt/airflow/monitoring/workspace --host 0.0.0.0 --port 8001"
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./monitoring:/opt/airflow/monitoring
 
 volumes:
   postgres-data:
