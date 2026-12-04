@@ -1,0 +1,181 @@
+{
+  "info": {
+    "model_version": "v1.0.0",
+    "ref_rows": 3000,
+    "baseline_rmse": 0.881555256628874,
+    "n_requests": 51380,
+    "max_psi": 0.014412850169938863,
+    "served_rmse": 0.8694356106637843,
+    "offline": {
+      "global mean": {
+        "rmse": 1.1608743049514294,
+        "mae": 0.9581255285346845
+      },
+      "user mean": {
+        "rmse": 1.0839481607507744,
+        "mae": 0.8587688217657039
+      },
+      "item mean": {
+        "rmse": 0.9923661993154933,
+        "mae": 0.7894617068960617
+      },
+      "user+item bias (damped)": {
+        "rmse": 0.9251210060810412,
+        "mae": 0.7291312847135076
+      },
+      "MF (PyTorch)": {
+        "rmse": 0.8689410074686484,
+        "mae": 0.6808407715149066
+      },
+      "LightGBM": {
+        "rmse": 0.8973895489395237,
+        "mae": 0.7032555180660164
+      }
+    }
+  },
+  "records": [
+    {
+      "name": "clean batch 1",
+      "n_sent": 5000,
+      "http_200": 5000,
+      "http_422": 0,
+      "max_psi": 0.009303387328642956,
+      "max_psi_feature": "user_mean_rating",
+      "prediction_psi": 0.005631665428770886,
+      "rmse": 0.887893694033244,
+      "rmse_rel_change": 0.0071900625136178285,
+      "unseen_id_rate": 0.0,
+      "fired": []
+    },
+    {
+      "name": "clean batch 2",
+      "n_sent": 5000,
+      "http_200": 5000,
+      "http_422": 0,
+      "max_psi": 0.0110642393877791,
+      "max_psi_feature": "user_rating_count",
+      "prediction_psi": 0.006320153481645392,
+      "rmse": 0.849712119825297,
+      "rmse_rel_change": -0.036121543787677304,
+      "unseen_id_rate": 0.0008,
+      "fired": []
+    },
+    {
+      "name": "clean batch 3",
+      "n_sent": 5000,
+      "http_200": 5000,
+      "http_422": 0,
+      "max_psi": 0.011089782076175416,
+      "max_psi_feature": "movie_year",
+      "prediction_psi": 0.0038764559928261035,
+      "rmse": 0.8724890785528493,
+      "rmse_rel_change": -0.010284299262980282,
+      "unseen_id_rate": 0.0002,
+      "fired": []
+    },
+    {
+      "name": "clean batch 4",
+      "n_sent": 5000,
+      "http_200": 5000,
+      "http_422": 0,
+      "max_psi": 0.0094550891926562,
+      "max_psi_feature": "user_mean_rating",
+      "prediction_psi": 0.004872820164151459,
+      "rmse": 0.8718076997904985,
+      "rmse_rel_change": -0.011057227286750891,
+      "unseen_id_rate": 0.0006,
+      "fired": []
+    },
+    {
+      "name": "clean batch 5",
+      "n_sent": 5000,
+      "http_200": 5000,
+      "http_422": 0,
+      "max_psi": 0.008483235499717353,
+      "max_psi_feature": "item_mean_rating",
+      "prediction_psi": 0.0055684246072617545,
+      "rmse": 0.8778295426163327,
+      "rmse_rel_change": -0.004226296632599834,
+      "unseen_id_rate": 0.0002,
+      "fired": []
+    },
+    {
+      "name": "clean batch 6",
+      "n_sent": 5000,
+      "http_200": 5000,
+      "http_422": 0,
+      "max_psi": 0.010379687735816528,
+      "max_psi_feature": "item_mean_rating",
+      "prediction_psi": 0.005265242932963752,
+      "rmse": 0.8718477641870741,
+      "rmse_rel_change": -0.01101177988424913,
+      "unseen_id_rate": 0.0008,
+      "fired": []
+    },
+    {
+      "name": "clean batch 7",
+      "n_sent": 5000,
+      "http_200": 5000,
+      "http_422": 0,
+      "max_psi": 0.01142675381480494,
+      "max_psi_feature": "movie_year",
+      "prediction_psi": 0.006349539701989552,
+      "rmse": 0.8660086894125255,
+      "rmse_rel_change": -0.017635385983403484,
+      "unseen_id_rate": 0.0002,
+      "fired": []
+    },
+    {
+      "name": "clean batch 8",
+      "n_sent": 5000,
+      "http_200": 5000,
+      "http_422": 0,
+      "max_psi": 0.012552764642587541,
+      "max_psi_feature": "user_rating_count",
+      "prediction_psi": 0.004067194197815024,
+      "rmse": 0.8625418232201845,
+      "rmse_rel_change": -0.021568056302446865,
+      "unseen_id_rate": 0.0002,
+      "fired": []
+    },
+    {
+      "name": "clean batch 9",
+      "n_sent": 5000,
+      "http_200": 5000,
+      "http_422": 0,
+      "max_psi": 0.009145788725466968,
+      "max_psi_feature": "user_mean_rating",
+      "prediction_psi": 0.006755350739781633,
+      "rmse": 0.8650339383665823,
+      "rmse_rel_change": -0.018741103451042164,
+      "unseen_id_rate": 0.0002,
+      "fired": []
+    },
+    {
+      "name": "clean batch 10",
+      "n_sent": 5000,
+      "http_200": 5000,
+      "http_422": 0,
+      "max_psi": 0.008472103804343224,
+      "max_psi_feature": "occupation",
+      "prediction_psi": 0.004562750179771487,
+      "rmse": 0.8601797423794634,
+      "rmse_rel_change": -0.024247503589453975,
+      "unseen_id_rate": 0.0,
+      "fired": []
+    },
+    {
+      "name": "clean batch 11",
+      "n_sent": 1380,
+      "http_200": 1380,
+      "http_422": 0,
+      "max_psi": 0.014412850169938863,
+      "max_psi_feature": "item_mean_rating",
+      "prediction_psi": 0.010198544888580166,
+      "rmse": 0.899514603240008,
+      "rmse_rel_change": 0.02037234362348618,
+      "unseen_id_rate": 0.0,
+      "fired": []
+    }
+  ]
+}
