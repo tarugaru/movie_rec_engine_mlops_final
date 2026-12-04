@@ -14,9 +14,11 @@ git clone https://github.com/tarugaru/movie_rec_engine_mlops_final.git
 cd movie_rec_engine_mlops_final
 cp .env.example .env
 ```
-Open `.env` and set `POSTGRES_PASSWORD` and `AIRFLOW_ADMIN_PASSWORD`.
-Use letters and numbers only (no `!`, `$`, `#`, `@`, `/`, `:`),
-because the password is placed inside database connection URLs.
+Open `.env` and set `POSTGRES_PASSWORD` and `AIRFLOW_ADMIN_PASSWORD`
+**before the first `docker compose up`**. Postgres keeps the password it sees
+when its volume is first created.
+Avoid `! $ # @ / : ? %` in `POSTGRES_PASSWORD`, because it is placed inside
+database connection URLs. Letters, numbers and underscores are fine.
 
 ```bash
 mkdir -p data logs plugins
@@ -85,10 +87,32 @@ Design, thresholds and results: `docs/monitoring_plan.md`.
 ### Troubleshooting
 - Port 5000 busy on a Mac: AirPlay Receiver may be using it. Turn it off
   in System Settings, or change the MLflow port mapping in `docker-compose.yml`.
-- Changed the Postgres password after the first run: run `docker compose down -v`
-  and start again, since Postgres only reads its password on first creation.
-- `pip check` in the Airflow image lists mismatches for the Google, Microsoft and Snowflake provider packages.
-  This is expected: Evidently needs a newer `cryptography` than Airflow's constraints allow, so it is installed
-  outside the constraints (see `docker/airflow/Dockerfile`). Those providers are not used.
-- A task ends with return code -9: Docker ran out of memory. Raise the limit to 8 GB or more and stop the `api`
-  container while training.
+- `password authentication failed` for user `mlops` (MLflow or `airflow-init`
+  exits with an error):
+  1. Shell variables override `.env`. If `POSTGRES_*` or `AIRFLOW_ADMIN_*` are
+     exported in your terminal, Compose uses them instead of the file. Check with
+     `env | grep -E "^POSTGRES_|^AIRFLOW_ADMIN"` and clear them with
+     `unset POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB AIRFLOW_ADMIN_USER AIRFLOW_ADMIN_PASSWORD`.
+  2. Postgres stores the password from the first time its volume was created.
+     If `.env` now disagrees, either wipe the volumes on a throwaway copy
+     (`docker compose down -v`) or, to keep your data, set the stored password
+     to match `.env`:
+     ```bash
+     set -a; source .env; set +a
+     docker compose exec postgres psql -U mlops -d postgres -c "ALTER USER mlops WITH PASSWORD '$POSTGRES_PASSWORD';"
+     unset POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB AIRFLOW_ADMIN_USER AIRFLOW_ADMIN_PASSWORD
+     ```
+     Do not use `down -v` on a stack that holds the registered model: it deletes
+     the registry and every MLflow run.
+- Airflow login rejected: `AIRFLOW_ADMIN_PASSWORD` is only applied when
+  `airflow-init` first creates the user. To change it later:
+  `docker compose exec airflow-scheduler airflow users reset-password -u admin -p 'NewPassword'`.
+- A task ends with return code -9: Docker ran out of memory. Raise the limit to
+  8 GB or more and stop the `api` container while training
+  (`docker compose stop api`).
+- `pip check` in the Airflow image lists mismatches for the Google, Microsoft and
+  Snowflake provider packages. This is expected: Evidently needs a newer
+  `cryptography` than Airflow's constraints allow, so it is installed outside the
+  constraints (see `docker/airflow/Dockerfile`). Those providers are not used.
+- `git log` or `git diff` stuck on `(END)`: press `q`, or run
+  `git config --global core.pager cat`.
