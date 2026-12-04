@@ -32,3 +32,5 @@ monitoring/workspace/
 artifacts/runs/
 
 docs/evidence/html/
+monitoring/workspace_clean/
+docs/evidence/clean_html/
